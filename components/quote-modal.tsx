@@ -8,7 +8,7 @@ import {
   useRef,
   useState,
 } from 'react'
-import Link from 'next/link'
+import { LegalLink } from '@/components/legal-link'
 import { Mail, X } from 'lucide-react'
 import { CATEGORIES, SITE, type Category } from '@/lib/content'
 import { trackEvent } from '@/lib/analytics'
@@ -331,13 +331,13 @@ export function QuoteProvider({ children }: { children: React.ReactNode }) {
                   {lang === 'es'
                     ? 'Al continuar, guardamos tu solicitud para poder responderte, aunque no llegues a enviar el mensaje. Más información en la '
                     : "By continuing, we save your request so we can reply, even if you don't end up sending the message. More information in the "}
-                  <Link
+                  <LegalLink
                     href="/politica-de-privacidad"
                     onClick={() => setIsOpen(false)}
                     className="underline underline-offset-2 hover:text-gold"
                   >
                     {lang === 'es' ? 'Política de privacidad' : 'Privacy policy'}
-                  </Link>
+                  </LegalLink>
                   .
                 </p>
               )}

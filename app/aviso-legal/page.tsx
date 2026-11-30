@@ -1,4 +1,4 @@
-import Link from 'next/link'
+import { LegalLink } from '@/components/legal-link'
 import type { Metadata } from 'next'
 import { LegalPage, H2, P, UL, dateEn, ivaEn } from '@/components/legal-page'
 import { LangText } from '@/components/lang-text'
@@ -146,13 +146,13 @@ export default function AvisoLegalPage() {
       <H2>8. Protección de datos y cookies</H2>
       <P>
         Cómo tratamos tus datos personales está explicado en la{' '}
-        <Link href="/politica-de-privacidad" className="underline hover:text-gold">
+        <LegalLink href="/politica-de-privacidad" className="underline hover:text-gold">
           Política de privacidad
-        </Link>
+        </LegalLink>
         , y el uso de cookies y almacenamiento en la{' '}
-        <Link href="/politica-de-cookies" className="underline hover:text-gold">
+        <LegalLink href="/politica-de-cookies" className="underline hover:text-gold">
           Política de cookies
-        </Link>
+        </LegalLink>
         .
       </P>
 
@@ -301,13 +301,13 @@ export default function AvisoLegalPage() {
       <H2>8. Data protection and cookies</H2>
       <P>
         How we process your personal data is explained in the{' '}
-        <Link href="/politica-de-privacidad" className="underline hover:text-gold">
+        <LegalLink href="/politica-de-privacidad" className="underline hover:text-gold">
           Privacy Policy
-        </Link>
+        </LegalLink>
         , and the use of cookies and storage in the{' '}
-        <Link href="/politica-de-cookies" className="underline hover:text-gold">
+        <LegalLink href="/politica-de-cookies" className="underline hover:text-gold">
           Cookie Policy
-        </Link>
+        </LegalLink>
         .
       </P>
 

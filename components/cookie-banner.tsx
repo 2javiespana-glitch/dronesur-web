@@ -1,7 +1,7 @@
 'use client'
 
 import { useEffect, useState } from 'react'
-import Link from 'next/link'
+import { LegalLink } from '@/components/legal-link'
 import { getConsent, setConsent, OPEN_EVENT, type Consent } from '@/lib/consent'
 import { useSite } from '@/components/site-provider'
 
@@ -43,9 +43,9 @@ export function CookieBanner() {
             accessibility options). With your permission, we also measure visits anonymously to improve the website.
             You can accept or reject these statistics just as easily, and change your mind whenever
             you like. More information in the{' '}
-            <Link href="/politica-de-cookies" className="underline hover:text-gold">
+            <LegalLink href="/politica-de-cookies" className="underline hover:text-gold">
               Cookie Policy
-            </Link>
+            </LegalLink>
             .
           </>
         ) : (
@@ -54,9 +54,9 @@ export function CookieBanner() {
             opciones de accesibilidad). Con tu permiso, también medimos las visitas de forma anónima para mejorar la web.
             Puedes aceptar o rechazar estas estadísticas con la misma facilidad, y cambiar de opinión
             cuando quieras. Más información en la{' '}
-            <Link href="/politica-de-cookies" className="underline hover:text-gold">
+            <LegalLink href="/politica-de-cookies" className="underline hover:text-gold">
               Política de cookies
-            </Link>
+            </LegalLink>
             .
           </>
         )}

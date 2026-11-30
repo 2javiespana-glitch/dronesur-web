@@ -1,9 +1,9 @@
-import Link from 'next/link'
 import type { ReactNode } from 'react'
 import { SiteHeader } from '@/components/site-header'
 import { SiteFooter } from '@/components/contact-footer'
 import { CookieBanner } from '@/components/cookie-banner'
 import { LangText } from '@/components/lang-text'
+import { LegalBackLink } from '@/components/legal-back-link'
 import { LEGAL, hasPlaceholders } from '@/lib/legal'
 
 const MONTHS_EN: Record<string, string> = {
@@ -49,9 +49,7 @@ export function LegalPage({
     <>
       <SiteHeader />
       <main className="mx-auto max-w-3xl px-4 pb-20 pt-28 sm:px-6">
-        <Link href="/" className="text-sm text-muted-foreground transition hover:text-gold">
-          <LangText es="← Volver al inicio" en="← Back to home" />
-        </Link>
+        <LegalBackLink />
         <h1 className="mt-4 text-3xl font-extrabold sm:text-4xl">
           <LangText es={title} en={titleEn ?? title} />
         </h1>

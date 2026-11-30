@@ -4,6 +4,7 @@ import type { Lang } from '@/lib/content'
 // La web existe dos veces con los MISMOS datos (categorías, fotos, vídeos, reseñas...):
 //   · la web principal:  /   /servicios/<categoría>   /en ...          → SIN la oferta de bienvenida
 //   · la de la universidad: /ual   /ual/servicios/<categoría>   /ual/en ...  → CON la oferta
+// Las páginas legales (/aviso-legal, /politica-de-privacidad, /politica-de-cookies) están en las dos.
 // Estas funciones separan el «/ual» del resto de la dirección y lo vuelven a poner.
 
 export const UAL_PREFIX = '/ual'
@@ -31,11 +32,17 @@ export function joinUal(rest: string): string {
   return `${UAL_PREFIX}${rest}`
 }
 
-// Las páginas que existen en las dos caras (portada y servicios, en español e inglés). Las demás (legales...)
-// son únicas y no llevan «/ual».
+// Las páginas legales existen también dentro de /ual (/ual/aviso-legal...), para que quien las abre desde la cara con
+// oferta no salte a la otra cara y vuelva a donde estaba. Son la misma página; solo cambia la dirección.
+const LEGAL_PATHS = ['/aviso-legal', '/politica-de-privacidad', '/politica-de-cookies']
+const isLegalPath = (rest: string) => LEGAL_PATHS.some((p) => rest === p || rest.startsWith(`${p}#`) || rest.startsWith(`${p}?`))
+
+// Las páginas que existen en las dos caras (portada, servicios y páginas legales, en español e inglés). Las demás
+// (ciudades, carteles...) son únicas y no llevan «/ual».
 export function belongsToSite(rest: string): boolean {
   return (
     rest === '/' ||
+    isLegalPath(rest) ||
     rest.startsWith('/#') ||
     rest.startsWith('/servicios/') ||
     rest === '/en' ||

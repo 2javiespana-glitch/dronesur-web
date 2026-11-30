@@ -1,6 +1,6 @@
 'use client'
 
-import Link from 'next/link'
+import { LegalLink } from '@/components/legal-link'
 import { usePathname } from 'next/navigation'
 import { openCookieSettings } from '@/lib/consent'
 import { useSite } from '@/components/site-provider'
@@ -22,15 +22,15 @@ export function LegalLinks() {
       className="border-t border-border bg-background px-4 pb-20 pt-5 text-center text-xs text-muted-foreground sm:pb-5"
     >
       <div className="mx-auto flex max-w-4xl flex-wrap items-center justify-center gap-x-5 gap-y-2">
-        <Link href="/aviso-legal" className="transition hover:text-gold">
+        <LegalLink href="/aviso-legal" className="transition hover:text-gold">
           {en ? 'Legal notice' : 'Aviso legal'}
-        </Link>
-        <Link href="/politica-de-privacidad" className="transition hover:text-gold">
+        </LegalLink>
+        <LegalLink href="/politica-de-privacidad" className="transition hover:text-gold">
           {en ? 'Privacy policy' : 'Política de privacidad'}
-        </Link>
-        <Link href="/politica-de-cookies" className="transition hover:text-gold">
+        </LegalLink>
+        <LegalLink href="/politica-de-cookies" className="transition hover:text-gold">
           {en ? 'Cookie policy' : 'Política de cookies'}
-        </Link>
+        </LegalLink>
         <button type="button" onClick={openCookieSettings} className="transition hover:text-gold">
           {en ? 'Cookie settings' : 'Configurar cookies'}
         </button>
