@@ -5,6 +5,7 @@
 import { createHash, randomBytes, timingSafeEqual } from 'node:crypto'
 import { cache } from 'react'
 import { revalidateTag, unstable_cache } from 'next/cache'
+import { siteOfRequest } from '@/lib/site-scope'
 
 function dbConfig() {
   const url = process.env.KV_REST_API_URL || process.env.UPSTASH_REDIS_REST_URL
@@ -176,8 +177,15 @@ export type AdminStatus = 'ok' | 'bad' | 'locked' | 'none'
 // 'ok'     = contraseña correcta
 // 'bad'    = contraseña incorrecta (se anota el intento fallido)
 // 'locked' = demasiados intentos fallidos: bloqueado durante 15 minutos
+// Contraseña que vale para cada web. dronesur.es y /ual: ADMIN_PASSWORD (como siempre). /hackaton: HACKATON_ADMIN_PASSWORD
+// si la defines en Vercel (entonces es independiente: ni abre el admin de Dronesur ni al revés); si no, usa ADMIN_PASSWORD.
+function expectedPassword(req: Request): string | undefined {
+  if (siteOfRequest(req) === 'hackaton') return process.env.HACKATON_ADMIN_PASSWORD || process.env.ADMIN_PASSWORD
+  return process.env.ADMIN_PASSWORD
+}
+
 export async function adminStatus(req: Request): Promise<AdminStatus> {
-  const expected = process.env.ADMIN_PASSWORD
+  const expected = expectedPassword(req)
   const provided = req.headers.get('x-admin-password')
   if (!expected || !provided) return 'none'
 
@@ -204,6 +212,6 @@ export async function isAdmin(req: Request) {
   return (await adminStatus(req)) === 'ok'
 }
 
-export function adminPasswordConfigured() {
-  return !!process.env.ADMIN_PASSWORD
+export function adminPasswordConfigured(req?: Request) {
+  return !!(req ? expectedPassword(req) : process.env.ADMIN_PASSWORD)
 }

@@ -7,7 +7,7 @@ import { usePathname, useRouter } from 'next/navigation'
 import { Menu, Moon, Sun, X } from 'lucide-react'
 import { useSite } from '@/components/site-provider'
 import { InstagramIcon } from '@/components/icons'
-import { SITE, type Lang } from '@/lib/content'
+import type { Lang } from '@/lib/content'
 import { alternatePath } from '@/lib/i18n-routes'
 import { useLocalePath } from '@/components/use-locale-path'
 
@@ -34,7 +34,7 @@ const LINKS: { key: string; href: string; section?: SectionKey }[] = [
 // `sections`: qué secciones están visibles. La portada ya las tiene y se las pasa; en el resto de
 // páginas la cabecera las pide a /api/public-sections (una respuesta pequeña que se guarda 1 minuto).
 export function SiteHeader({ sections }: { sections?: VisibilitySettings } = {}) {
-  const { theme, toggleTheme, lang, setLang, t, isUal } = useSite()
+  const { theme, toggleTheme, lang, setLang, t, isUal, isHackaton, contact } = useSite()
   const localePath = useLocalePath()
   const pathname = usePathname()
   const router = useRouter()
@@ -114,18 +114,25 @@ export function SiteHeader({ sections }: { sections?: VisibilitySettings } = {})
       }`}
     >
       <div className="mx-auto flex h-16 max-w-7xl items-center justify-between gap-2 px-3 sm:gap-4 sm:px-6 lg:px-8">
-        <Link href={localePath('/#top')} className="flex items-center gap-2.5" aria-label={lang === 'es' ? 'Dronesur inicio' : 'Dronesur home'}>
-          <Image
-            src="/logo-dronesur.png"
-            alt="Dronesur"
-            width={44}
-            height={44}
-            className="h-10 w-10 object-contain sm:h-11 sm:w-11"
-            priority
-          />
-          <span className={`hidden text-lg font-bold tracking-tight min-[360px]:inline ${textStrong}`}>
-            Drone<span className="text-gold">sur</span>
-          </span>
+        <Link href={localePath('/#top')} className="flex items-center gap-2.5" aria-label={lang === 'es' ? `${contact.name} inicio` : `${contact.name} home`}>
+          {isHackaton ? (
+            // /hackaton es otra web: sin el logo de Dronesur, solo el nombre de la agencia (lib/hackaton-copy.ts).
+            <span className={`text-lg font-bold tracking-tight ${textStrong}`}>{contact.name}</span>
+          ) : (
+            <>
+              <Image
+                src="/logo-dronesur.png"
+                alt="Dronesur"
+                width={44}
+                height={44}
+                className="h-10 w-10 object-contain sm:h-11 sm:w-11"
+                priority
+              />
+              <span className={`hidden text-lg font-bold tracking-tight min-[360px]:inline ${textStrong}`}>
+                Drone<span className="text-gold">sur</span>
+              </span>
+            </>
+          )}
         </Link>
 
         <nav className="hidden items-center gap-1 xl:flex">
@@ -141,15 +148,17 @@ export function SiteHeader({ sections }: { sections?: VisibilitySettings } = {})
         </nav>
 
         <div className="flex items-center gap-1.5">
-          <a
-            href={SITE.instagramUrl}
-            target="_blank"
-            rel="noopener noreferrer"
-            aria-label={`Instagram @${SITE.instagram}`}
-            className={`hidden rounded-full p-2 transition hover:text-gold sm:inline-flex ${textSoft} ${hoverBg}`}
-          >
-            <InstagramIcon className="h-5 w-5" />
-          </a>
+          {contact.instagramUrl && (
+            <a
+              href={contact.instagramUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              aria-label={`Instagram @${contact.instagram}`}
+              className={`hidden rounded-full p-2 transition hover:text-gold sm:inline-flex ${textSoft} ${hoverBg}`}
+            >
+              <InstagramIcon className="h-5 w-5" />
+            </a>
+          )}
 
           <div className={`flex overflow-hidden rounded-full border text-xs font-semibold ${borderCls}`}>
             <button

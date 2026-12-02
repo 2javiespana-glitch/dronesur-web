@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server'
 import { readJSON, writeJSON, updateJSON, redis, isAdmin } from '@/lib/kv'
 import { fail, serverError, requireAdmin } from '@/lib/api'
 import { notifyTelegram } from '@/lib/telegram'
+import { siteOfRequest, skey, type SiteId } from '@/lib/site-scope'
 
 // Opiniones de clientes.
 // - GET    -> devuelve las opiniones. El público solo ve las aprobadas; el admin
@@ -16,7 +17,7 @@ import { notifyTelegram } from '@/lib/telegram'
 
 export const dynamic = 'force-dynamic'
 
-const KEY = 'dronesur:reviews'
+const KEY = 'dronesur:reviews' // se guarda con skey(site, KEY): /hackaton tiene sus propias reseñas
 const MAX_NAME = 80
 const MAX_TEXT = 600
 
@@ -38,9 +39,9 @@ function cleanLimits(input: unknown): ReviewLimits {
   }
 }
 
-async function readLimits(): Promise<ReviewLimits> {
+async function readLimits(site: SiteId): Promise<ReviewLimits> {
   try {
-    return cleanLimits(await readJSON<ReviewLimits>(LIMITS_KEY, DEFAULT_LIMITS))
+    return cleanLimits(await readJSON<ReviewLimits>(skey(site, LIMITS_KEY), DEFAULT_LIMITS))
   } catch {
     return DEFAULT_LIMITS
   }
@@ -57,13 +58,13 @@ export type Review = {
   createdAt: number
 }
 
-async function readAll(): Promise<Review[]> {
-  return readJSON<Review[]>(KEY, [])
+async function readAll(site: SiteId): Promise<Review[]> {
+  return readJSON<Review[]>(skey(site, KEY), [])
 }
 
 // Cualquier cambio en la lista pasa por aquí, para que dos cambios simultáneos no se pisen.
-function changeAll(mutate: (reviews: Review[]) => Review[]): Promise<Review[]> {
-  return updateJSON<Review[]>(KEY, [], mutate)
+function changeAll(site: SiteId, mutate: (reviews: Review[]) => Review[]): Promise<Review[]> {
+  return updateJSON<Review[]>(skey(site, KEY), [], mutate)
 }
 
 // Fecha de la reseña (la elige el admin): 'YYYY-MM-DD'. Devuelve milisegundos o null si no es válida.
@@ -121,8 +122,8 @@ function normalizeIp(raw: string): string {
 // Comprueba el límite de envíos públicos que el admin ha configurado.
 // Con scope 'ip' se identifica a la persona por su IP, pero no se guarda la IP en claro:
 // solo una huella (hash) que caduca sola cuando termina el periodo (1 hora o 24 horas).
-async function allowPublicSubmit(req: Request): Promise<{ ok: true } | { ok: false; message: string }> {
-  const limits = await readLimits()
+async function allowPublicSubmit(req: Request, site: SiteId): Promise<{ ok: true } | { ok: false; message: string }> {
+  const limits = await readLimits(site)
   if (limits.max <= 0) return { ok: true }
 
   let who = 'all'
@@ -140,7 +141,7 @@ async function allowPublicSubmit(req: Request): Promise<{ ok: true } | { ok: fal
   }
 
   const seconds = limits.period === 'hour' ? 60 * 60 : 24 * 60 * 60
-  const key = `dronesur:reviews:rl:${limits.scope}:${limits.period}:${who}`
+  const key = skey(site, `dronesur:reviews:rl:${limits.scope}:${limits.period}:${who}`)
   // Primero se crea el contador con caducidad (solo si no existía) y luego se suma 1.
   // Así la caducidad queda siempre fijada, aunque algo falle a medias.
   await redis(['SET', key, '0', 'EX', String(seconds), 'NX'])
@@ -172,8 +173,9 @@ function sanitizeReview(
 }
 
 export async function GET(req: Request) {
+  const site = siteOfRequest(req)
   try {
-    const reviews = await readAll()
+    const reviews = await readAll(site)
     reviews.sort((a, b) => b.createdAt - a.createdAt)
     const visible = (await isAdmin(req)) ? reviews : reviews.filter((r) => r.approved !== false)
     return NextResponse.json(visible, { headers: { 'Cache-Control': 'no-store' } })
@@ -183,6 +185,7 @@ export async function GET(req: Request) {
 }
 
 export async function POST(req: Request) {
+  const site = siteOfRequest(req)
   let body: {
     action?: string
     review?: Record<string, unknown>
@@ -201,7 +204,7 @@ export async function POST(req: Request) {
     const clean = sanitizeReview(body.review ?? {}, false)
     if (!clean) return fail('Revisa el nombre, la puntuación y el texto de la opinión.', 400)
     try {
-      const gate = await allowPublicSubmit(req)
+      const gate = await allowPublicSubmit(req, site)
       if (!gate.ok) return fail(gate.message, 429)
       const newReview: Review = {
         id: `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
@@ -210,8 +213,9 @@ export async function POST(req: Request) {
         approved: false,
         createdAt: Date.now(),
       }
-      await changeAll((reviews) => [...reviews, newReview])
-      await notifyNewReview(clean)
+      await changeAll(site, (reviews) => [...reviews, newReview])
+      // El aviso por Telegram es solo de dronesur.es: /hackaton no te avisa.
+      if (site === 'main') await notifyNewReview(clean)
       return NextResponse.json({ ok: true, pending: true })
     } catch (e) {
       return serverError(e)
@@ -224,12 +228,12 @@ export async function POST(req: Request) {
 
   // Límite de reseñas del público (solo admin): leer y guardar.
   if (body.action === 'getLimits') {
-    return NextResponse.json({ limits: await readLimits() })
+    return NextResponse.json({ limits: await readLimits(site) })
   }
   if (body.action === 'setLimits') {
     try {
       const limits = cleanLimits(body.limits)
-      await writeJSON(LIMITS_KEY, limits)
+      await writeJSON(skey(site, LIMITS_KEY), limits)
       return NextResponse.json({ limits })
     } catch (e) {
       return serverError(e)
@@ -247,7 +251,7 @@ export async function POST(req: Request) {
         approved: true,
         createdAt: parseReviewDate(body.review?.date) ?? Date.now(),
       }
-      const updated = await changeAll((reviews) => [...reviews, newReview])
+      const updated = await changeAll(site, (reviews) => [...reviews, newReview])
       return NextResponse.json({ reviews: updated })
     } catch (e) {
       return serverError(e)
@@ -259,7 +263,7 @@ export async function POST(req: Request) {
     if (!clean || !body.id) return fail('Datos no válidos.', 400)
     try {
       const newDate = parseReviewDate(body.review?.date)
-      const updated = await changeAll((reviews) =>
+      const updated = await changeAll(site, (reviews) =>
         reviews.map((r) =>
           r.id === body.id ? { ...r, ...clean, ...(newDate ? { createdAt: newDate } : {}) } : r,
         ),
@@ -273,7 +277,7 @@ export async function POST(req: Request) {
   if (body.action === 'approve') {
     if (!body.id || typeof body.approved !== 'boolean') return fail('Datos no válidos.', 400)
     try {
-      const updated = await changeAll((reviews) =>
+      const updated = await changeAll(site, (reviews) =>
         reviews.map((r) => (r.id === body.id ? { ...r, approved: body.approved } : r)),
       )
       return NextResponse.json({ reviews: updated })
@@ -286,11 +290,12 @@ export async function POST(req: Request) {
 }
 
 export async function DELETE(req: Request) {
+  const site = siteOfRequest(req)
   const denied = await requireAdmin(req)
   if (denied) return denied
   try {
     const { id } = await req.json()
-    const updated = await changeAll((reviews) => reviews.filter((r) => r.id !== id))
+    const updated = await changeAll(site, (reviews) => reviews.filter((r) => r.id !== id))
     return NextResponse.json({ reviews: updated })
   } catch (e) {
     return serverError(e)

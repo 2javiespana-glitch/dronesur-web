@@ -3,6 +3,7 @@ import { redis } from '@/lib/kv'
 import { requireAdmin, serverError } from '@/lib/api'
 import { madridDay } from '@/lib/campaign-links'
 import { HOUR_REF_KEY, HOUR_SCAN_KEY, HOUR_WEB_KEY, buildHourly, hourOf } from '@/lib/hourly-stats'
+import { siteOfRequest, skey } from '@/lib/site-scope'
 
 // Visitas por día y hora (hora de Madrid). Solo para el admin.
 // - GET ?kind=web&days=30                  visitas a la web
@@ -12,6 +13,7 @@ import { HOUR_REF_KEY, HOUR_SCAN_KEY, HOUR_WEB_KEY, buildHourly, hourOf } from '
 export const dynamic = 'force-dynamic'
 
 export async function GET(req: Request) {
+  const site = siteOfRequest(req)
   const denied = await requireAdmin(req)
   if (denied) return denied
 
@@ -32,12 +34,12 @@ export async function GET(req: Request) {
   try {
     const headers = { 'Cache-Control': 'no-store' }
     if (kind === 'web') {
-      const flats = await Promise.all(dates.map((d) => redis(['HGETALL', HOUR_WEB_KEY(d)])))
+      const flats = await Promise.all(dates.map((d) => redis(['HGETALL', skey(site, HOUR_WEB_KEY(d))])))
       return NextResponse.json({ days, visits: buildHourly(dates, flats, hourOf) }, { headers })
     }
     const [scanFlats, refFlats] = await Promise.all([
-      Promise.all(dates.map((d) => redis(['HGETALL', HOUR_SCAN_KEY(d)]))),
-      Promise.all(dates.map((d) => redis(['HGETALL', HOUR_REF_KEY(d)]))),
+      Promise.all(dates.map((d) => redis(['HGETALL', skey(site, HOUR_SCAN_KEY(d))]))),
+      Promise.all(dates.map((d) => redis(['HGETALL', skey(site, HOUR_REF_KEY(d))]))),
     ])
     return NextResponse.json(
       { days, openings: buildHourly(dates, scanFlats, pickRef), visits: buildHourly(dates, refFlats, pickRef) },
