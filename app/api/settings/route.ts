@@ -3,6 +3,8 @@ import { readJSON, updateJSON } from '@/lib/kv'
 import { fail, serverError, requireAdmin } from '@/lib/api'
 import { DEFAULT_QUOTE_DISCOUNT, normalizeQuoteDiscount, type QuoteDiscount } from '@/lib/quotes'
 import { EMPTY_SHOWCASE_TEXT, normalizeShowcaseText, type ShowcaseText } from '@/lib/showcase'
+import { siteOfRequest, skey, type SiteId } from '@/lib/site-scope'
+import { HACKATON_SECTION_DEFAULTS } from '@/lib/hackaton-copy'
 
 // Guarda qué secciones de la web están visibles u ocultas (lo que se controla desde
 // el panel de admin, apartado "Qué se ve en la web").
@@ -70,6 +72,10 @@ const DEFAULT_SETTINGS: SiteSettings = {
   showcaseText: EMPTY_SHOWCASE_TEXT,
 }
 
+// Los ajustes de partida de cada web: /hackaton empieza con las secciones de drones ocultas (lib/hackaton-copy.ts).
+const defaultsFor = (site: SiteId): SiteSettings =>
+  site === 'hackaton' ? { ...DEFAULT_SETTINGS, ...HACKATON_SECTION_DEFAULTS } : DEFAULT_SETTINGS
+
 const BOOLEAN_KEYS = [
   'promo',
   'coverage',
@@ -107,14 +113,15 @@ function sanitizeSettings(input: unknown): Partial<SiteSettings> {
   return out
 }
 
-export async function GET() {
+export async function GET(req: Request) {
+  const site = siteOfRequest(req)
   try {
-    const saved = await readJSON<Partial<SiteSettings>>(KEY, {})
+    const saved = await readJSON<Partial<SiteSettings>>(skey(site, KEY), {})
     // Fusionamos con los valores por defecto para que, si en el futuro se añade una
     // sección nueva, aparezca activada aunque todavía no se haya guardado nada para ella.
     return NextResponse.json(
       {
-        ...DEFAULT_SETTINGS,
+        ...defaultsFor(site),
         ...saved,
         quoteDiscount: normalizeQuoteDiscount(saved.quoteDiscount),
         showcaseText: normalizeShowcaseText(saved.showcaseText),
@@ -122,11 +129,12 @@ export async function GET() {
       { headers: { 'Cache-Control': 'no-store' } },
     )
   } catch {
-    return NextResponse.json(DEFAULT_SETTINGS)
+    return NextResponse.json(defaultsFor(site))
   }
 }
 
 export async function POST(req: Request) {
+  const site = siteOfRequest(req)
   const denied = await requireAdmin(req)
   if (denied) return denied
 
@@ -142,8 +150,8 @@ export async function POST(req: Request) {
   const clean = sanitizeSettings(body.settings)
 
   try {
-    const updated = await updateJSON<Partial<SiteSettings>>(KEY, {}, (current) => ({
-      ...DEFAULT_SETTINGS,
+    const updated = await updateJSON<Partial<SiteSettings>>(skey(site, KEY), {}, (current) => ({
+      ...defaultsFor(site),
       ...current,
       ...clean,
     }))

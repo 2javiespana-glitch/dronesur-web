@@ -19,6 +19,7 @@ import {
   type CampaignLink,
 } from '@/lib/campaign-links'
 import { HOUR_REF_KEY, HOUR_SCAN_KEY, refFieldsOfDay } from '@/lib/hourly-stats'
+import { siteOfRequest, skey } from '@/lib/site-scope'
 
 // Enlaces de carteles (dronesur.es/cartel1...). Solo para el admin.
 // - GET   ?days=30  lista de enlaces + cuántas veces se han abierto y cuántas visitas han llegado a la web
@@ -42,16 +43,17 @@ function sumHashes(results: unknown[]): Record<string, number> {
 }
 
 export async function GET(req: Request) {
+  const site = siteOfRequest(req)
   const denied = await requireAdmin(req)
   if (denied) return denied
 
   const days = Math.min(Math.max(Math.round(Number(new URL(req.url).searchParams.get('days'))) || 30, 1), 90)
   try {
-    const links = normalizeLinks(await readJSON<unknown>(LINKS_KEY, []))
+    const links = normalizeLinks(await readJSON<unknown>(skey(site, LINKS_KEY), []))
     const dates = Array.from({ length: days }, (_, i) => madridDay(i))
     const [scanRows, refRows] = await Promise.all([
-      Promise.all(dates.map((d) => redis(['HGETALL', SCANS_KEY(d)]))),
-      Promise.all(dates.map((d) => redis(['HGETALL', REF_VISITS_KEY(d)]))),
+      Promise.all(dates.map((d) => redis(['HGETALL', skey(site, SCANS_KEY(d))]))),
+      Promise.all(dates.map((d) => redis(['HGETALL', skey(site, REF_VISITS_KEY(d))]))),
     ])
     const scans = sumHashes(scanRows)
     const visits = sumHashes(refRows)
@@ -59,7 +61,7 @@ export async function GET(req: Request) {
     // Carruseles de la web que se pueden reutilizar (con cuántas fotos/vídeos tienen ahora mismo), para las casillas del panel.
     let mediaItems: MediaItem[] = []
     try {
-      const saved = await readJSON<unknown>('dronesur:media', [])
+      const saved = await readJSON<unknown>(skey(site, 'dronesur:media'), [])
       mediaItems = Array.isArray(saved) ? (saved as MediaItem[]) : []
     } catch {
       // Sin la lista, las casillas salen igual (con 0 elementos): no hace falta romper el panel.
@@ -91,6 +93,7 @@ function loc(value: unknown, max: number) {
 }
 
 export async function POST(req: Request) {
+  const site = siteOfRequest(req)
   const denied = await requireAdmin(req)
   if (denied) return denied
 
@@ -106,7 +109,7 @@ export async function POST(req: Request) {
       const slug = text(body.slug, 30)
       if (!slug) return fail('Falta la dirección del enlace.', 400)
       const removed: string[] = []
-      await updateJSON<unknown>(LINKS_KEY, [], (current) => {
+      await updateJSON<unknown>(skey(site, LINKS_KEY), [], (current) => {
         removed.length = 0
         const links = normalizeLinks(current)
         for (const l of links) if (l.slug === slug) removed.push(...l.media.map((m) => m.url))
@@ -122,15 +125,15 @@ export async function POST(req: Request) {
       const dates = Array.from({ length: Math.ceil(SCANS_TTL / 86400) + 3 }, (_, i) => madridDay(i))
       if (!slug) {
         // Todos los enlaces: se borran los contadores de aperturas y de visitas por «ref» de cada día.
-        const keys = dates.flatMap((d) => [SCANS_KEY(d), REF_VISITS_KEY(d), HOUR_SCAN_KEY(d), HOUR_REF_KEY(d)])
+        const keys = dates.flatMap((d) => [skey(site, SCANS_KEY(d)), skey(site, REF_VISITS_KEY(d)), skey(site, HOUR_SCAN_KEY(d)), skey(site, HOUR_REF_KEY(d))])
         for (let i = 0; i < keys.length; i += 150) await redis(['DEL', ...keys.slice(i, i + 150)])
       } else {
         // Un enlace: solo se quita su nombre de cada día. Se mira hasta 90 días atrás, que es lo máximo que enseña el panel.
         const cmds = dates.slice(0, 92).flatMap((d) => [
-          ['HDEL', SCANS_KEY(d), slug],
-          ['HDEL', REF_VISITS_KEY(d), slug],
-          ['HDEL', HOUR_SCAN_KEY(d), ...refFieldsOfDay(slug)],
-          ['HDEL', HOUR_REF_KEY(d), ...refFieldsOfDay(slug)],
+          ['HDEL', skey(site, SCANS_KEY(d)), slug],
+          ['HDEL', skey(site, REF_VISITS_KEY(d)), slug],
+          ['HDEL', skey(site, HOUR_SCAN_KEY(d)), ...refFieldsOfDay(slug)],
+          ['HDEL', skey(site, HOUR_REF_KEY(d)), ...refFieldsOfDay(slug)],
         ])
         for (let i = 0; i < cmds.length; i += 25) await Promise.all(cmds.slice(i, i + 25).map((c) => redis(c)))
       }
@@ -167,7 +170,7 @@ export async function POST(req: Request) {
     } satisfies Omit<CampaignLink, 'createdAt'>
 
     const removed: string[] = []
-    await updateJSON<unknown>(LINKS_KEY, [], (current) => {
+    await updateJSON<unknown>(skey(site, LINKS_KEY), [], (current) => {
       removed.length = 0
       const links = normalizeLinks(current)
       const index = links.findIndex((l) => l.slug === slug)

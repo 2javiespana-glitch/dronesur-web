@@ -3,6 +3,7 @@ import { readJSON, updateJSON } from '@/lib/kv'
 import { fail, serverError, requireAdmin } from '@/lib/api'
 import { EMPTY_CONTENT, normalizeContent, type SiteContent } from '@/lib/site-content'
 import { scheduleCloudinaryRelease } from '@/lib/cloudinary-cleanup'
+import { siteOfRequest, skey } from '@/lib/site-scope'
 
 // Textos y fotos editables desde el admin: música del carrusel, "Sobre Dronesur", "Sobre el piloto" y la banda de garantía.
 //
@@ -15,9 +16,10 @@ const KEY = 'dronesur:content'
 const SECTIONS = ['music', 'about', 'pilot', 'guarantee', 'cities'] as const
 type Section = (typeof SECTIONS)[number]
 
-export async function GET() {
+export async function GET(req: Request) {
+  const site = siteOfRequest(req)
   try {
-    const stored = await readJSON<unknown>(KEY, null)
+    const stored = await readJSON<unknown>(skey(site, KEY), null)
     return NextResponse.json(normalizeContent(stored), { headers: { 'Cache-Control': 'no-store' } })
   } catch {
     // Si la base de datos aún no está conectada, la web no se rompe: se usan los textos de siempre.
@@ -26,6 +28,7 @@ export async function GET() {
 }
 
 export async function POST(req: Request) {
+  const site = siteOfRequest(req)
   const denied = await requireAdmin(req)
   if (denied) return denied
 
@@ -46,7 +49,7 @@ export async function POST(req: Request) {
     // Archivos que había antes (música, foto de «Sobre Dronesur», foto del piloto), para borrar de Cloudinary
     // los que se hayan sustituido o quitado.
     let before: string[] = []
-    const updated = await updateJSON<SiteContent>(KEY, EMPTY_CONTENT, (current) => {
+    const updated = await updateJSON<SiteContent>(skey(site, KEY), EMPTY_CONTENT, (current) => {
       const now = normalizeContent(current)
       before = [now.music.url, now.about.image, now.pilot.image]
       return { ...now, [section]: incoming }

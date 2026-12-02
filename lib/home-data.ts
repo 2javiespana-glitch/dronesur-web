@@ -1,6 +1,8 @@
 import { readJSONPublic } from '@/lib/kv'
-import { readCategoriesPublic } from '@/lib/categories-db'
-import { CATEGORIES, type Category, type VideoItem } from '@/lib/content'
+import { readCategoriesPublic, seedCategories } from '@/lib/categories-db'
+import type { Category, VideoItem } from '@/lib/content'
+import { HACKATON_SECTION_DEFAULTS } from '@/lib/hackaton-copy'
+import { skey, type SiteId } from '@/lib/site-scope'
 import { normalizeContent, type SiteContent } from '@/lib/site-content'
 import type { MediaItem } from '@/lib/media-admin'
 import { SHOWCASE_CATEGORY, SHOWCASE_MAX_ITEMS, normalizeShowcaseText, type ShowcaseData, type ShowcaseSlide } from '@/lib/showcase'
@@ -81,12 +83,14 @@ async function safe<T>(job: () => Promise<T>, fallback: T): Promise<T> {
 
 // `ual: true` es la cara /ual (con oferta). Sin él (la web principal), la oferta NO sale: ni el banner, ni su texto,
 // ni la sección «oportunidad» llegan siquiera a la página, así que no están ni en el código que ve el navegador.
-export async function loadHomeData({ ual = false }: { ual?: boolean } = {}): Promise<HomeData> {
+// `site: 'hackaton'` lee el espacio de datos de /hackaton (sus packs, fotos, reseñas...), que no se mezcla con el de dronesur.es.
+export async function loadHomeData({ ual = false, site = 'main' }: { ual?: boolean; site?: SiteId } = {}): Promise<HomeData> {
+  const CATEGORIES = seedCategories(site)
   const [media, categories, savedSettings, savedContent] = await Promise.all([
-    safe(() => readJSONPublic<MediaItem[]>('dronesur:media', []), [] as MediaItem[]),
-    safe(() => readCategoriesPublic(), CATEGORIES),
-    safe(() => readJSONPublic<Record<string, unknown>>('dronesur:settings', {}), {} as Record<string, unknown>),
-    safe(() => readJSONPublic<unknown>('dronesur:content', null), null),
+    safe(() => readJSONPublic<MediaItem[]>(skey(site, 'dronesur:media'), []), [] as MediaItem[]),
+    safe(() => readCategoriesPublic(site), CATEGORIES),
+    safe(() => readJSONPublic<Record<string, unknown>>(skey(site, 'dronesur:settings'), {}), {} as Record<string, unknown>),
+    safe(() => readJSONPublic<unknown>(skey(site, 'dronesur:content'), null), null),
   ])
 
   const items = Array.isArray(media) ? media : []
@@ -118,7 +122,7 @@ export async function loadHomeData({ ual = false }: { ual?: boolean } = {}): Pro
   }
 
   // Secciones visibles: solo se leen los ajustes conocidos y con el tipo correcto.
-  const settings = { ...DEFAULT_TOGGLES }
+  const settings = site === 'hackaton' ? { ...DEFAULT_TOGGLES, ...HACKATON_SECTION_DEFAULTS } : { ...DEFAULT_TOGGLES }
   for (const key of TOGGLE_KEYS) {
     if (typeof savedSettings?.[key] === 'boolean') settings[key] = savedSettings[key] as boolean
   }

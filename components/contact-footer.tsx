@@ -5,15 +5,14 @@ import { Mail } from 'lucide-react'
 import { useSite } from '@/components/site-provider'
 import { useQuote } from '@/components/quote-modal'
 import { InstagramIcon, WhatsAppIcon } from '@/components/icons'
-import { SITE } from '@/lib/content'
 import { LEGAL } from '@/lib/legal'
 import { openEmail } from '@/lib/email-link'
 
-// Correo al que escribe la gente. Es el de lib/legal.ts (el mismo del aviso legal): si cambia ahí, cambia aquí.
-const CONTACT_EMAIL = LEGAL.email
-
 export function ContactSection() {
-  const { t, lang } = useSite()
+  const { t, lang, contact } = useSite()
+  // Correo al que escribe la gente. En dronesur.es es el de lib/legal.ts (el mismo del aviso legal); en /hackaton, el de
+  // lib/hackaton-copy.ts. Si está vacío, no sale el botón de correo.
+  const CONTACT_EMAIL = contact.email
   const { open } = useQuote()
 
   return (
@@ -32,29 +31,33 @@ export function ContactSection() {
               <WhatsAppIcon className="h-5 w-5" />
               {t('contact.whatsapp')}
             </button>
-            <a
-              href={SITE.instagramUrl}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="inline-flex items-center justify-center gap-2 rounded-full border border-border px-7 py-3.5 text-sm font-semibold transition hover:border-[var(--gold)] hover:text-gold"
-            >
-              <InstagramIcon className="h-5 w-5" />
-              {t('contact.instagram')}
-            </a>
-            <a
-              href={`mailto:${CONTACT_EMAIL}`}
-              onClick={(e) => {
-                e.preventDefault()
-                openEmail(CONTACT_EMAIL)
-              }}
-              className="inline-flex items-center justify-center gap-2 rounded-full border border-border px-7 py-3.5 text-sm font-semibold transition hover:border-[var(--gold)] hover:text-gold"
-            >
-              <Mail className="h-5 w-5" />
-              {lang === 'es' ? 'Escríbenos por correo' : 'Email us'}
-            </a>
+            {contact.instagramUrl && (
+              <a
+                href={contact.instagramUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center justify-center gap-2 rounded-full border border-border px-7 py-3.5 text-sm font-semibold transition hover:border-[var(--gold)] hover:text-gold"
+              >
+                <InstagramIcon className="h-5 w-5" />
+                {t('contact.instagram')}
+              </a>
+            )}
+            {CONTACT_EMAIL && (
+              <a
+                href={`mailto:${CONTACT_EMAIL}`}
+                onClick={(e) => {
+                  e.preventDefault()
+                  openEmail(CONTACT_EMAIL)
+                }}
+                className="inline-flex items-center justify-center gap-2 rounded-full border border-border px-7 py-3.5 text-sm font-semibold transition hover:border-[var(--gold)] hover:text-gold"
+              >
+                <Mail className="h-5 w-5" />
+                {lang === 'es' ? 'Escríbenos por correo' : 'Email us'}
+              </a>
+            )}
           </div>
           {/* La dirección escrita, por si alguien no tiene programa de correo configurado */}
-          <p className="mt-5 break-all text-sm text-muted-foreground">{CONTACT_EMAIL}</p>
+          {CONTACT_EMAIL && <p className="mt-5 break-all text-sm text-muted-foreground">{CONTACT_EMAIL}</p>}
         </div>
       </div>
     </section>
@@ -62,22 +65,29 @@ export function ContactSection() {
 }
 
 export function SiteFooter() {
-  const { t } = useSite()
+  const { t, isHackaton, contact } = useSite()
+  const CONTACT_EMAIL = contact.email
 
   return (
     <footer className="border-t border-border bg-card">
       <div className="mx-auto flex max-w-7xl flex-col items-center gap-6 px-4 py-10 sm:px-6 md:flex-row md:justify-between lg:px-8">
         <div className="text-center md:text-left">
           <p className="text-lg font-bold">
-            Drone<span className="text-gold">sur</span>
-            {LEGAL.simboloMarca === '®' && (
-              <sup className="ml-0.5 text-[0.55em] font-normal text-muted-foreground">®</sup>
-            )}
-            {/* ™ ya es un carácter pequeño y elevado: no necesita <sup> */}
-            {LEGAL.simboloMarca && LEGAL.simboloMarca !== '®' && (
-              <span className="ml-0.5 text-xs font-normal text-muted-foreground">
-                {LEGAL.simboloMarca}
-              </span>
+            {isHackaton ? (
+              contact.name
+            ) : (
+              <>
+                Drone<span className="text-gold">sur</span>
+                {LEGAL.simboloMarca === '®' && (
+                  <sup className="ml-0.5 text-[0.55em] font-normal text-muted-foreground">®</sup>
+                )}
+                {/* ™ ya es un carácter pequeño y elevado: no necesita <sup> */}
+                {LEGAL.simboloMarca && LEGAL.simboloMarca !== '®' && (
+                  <span className="ml-0.5 text-xs font-normal text-muted-foreground">
+                    {LEGAL.simboloMarca}
+                  </span>
+                )}
+              </>
             )}
           </p>
           <p className="mt-1 max-w-xs text-sm text-muted-foreground">
@@ -86,28 +96,32 @@ export function SiteFooter() {
         </div>
 
         <div className="flex items-center gap-4">
-          <a
-            href={`mailto:${CONTACT_EMAIL}`}
-            onClick={(e) => {
-              e.preventDefault()
-              openEmail(CONTACT_EMAIL)
-            }}
-            aria-label={`Email ${CONTACT_EMAIL}`}
-            className="rounded-full border border-border p-2.5 transition hover:border-[var(--gold)] hover:text-gold"
-          >
-            <Mail className="h-5 w-5" />
-          </a>
-          <a
-            href={SITE.instagramUrl}
-            target="_blank"
-            rel="noopener noreferrer"
-            aria-label={`Instagram @${SITE.instagram}`}
-            className="rounded-full border border-border p-2.5 transition hover:border-[var(--gold)] hover:text-gold"
-          >
-            <InstagramIcon className="h-5 w-5" />
-          </a>
+          {CONTACT_EMAIL && (
+            <a
+              href={`mailto:${CONTACT_EMAIL}`}
+              onClick={(e) => {
+                e.preventDefault()
+                openEmail(CONTACT_EMAIL)
+              }}
+              aria-label={`Email ${CONTACT_EMAIL}`}
+              className="rounded-full border border-border p-2.5 transition hover:border-[var(--gold)] hover:text-gold"
+            >
+              <Mail className="h-5 w-5" />
+            </a>
+          )}
+          {contact.instagramUrl && (
+            <a
+              href={contact.instagramUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              aria-label={`Instagram @${contact.instagram}`}
+              className="rounded-full border border-border p-2.5 transition hover:border-[var(--gold)] hover:text-gold"
+            >
+              <InstagramIcon className="h-5 w-5" />
+            </a>
+          )}
           <Link
-            href="/admin"
+            href={isHackaton ? '/hackaton/admin' : '/admin'}
             className="text-xs font-medium text-muted-foreground transition hover:text-gold"
           >
             Admin
@@ -115,7 +129,8 @@ export function SiteFooter() {
         </div>
       </div>
       <div className="border-t border-border py-4 text-center text-xs text-muted-foreground">
-        © {new Date().getFullYear()} Dronesur{LEGAL.simboloMarca} · @{SITE.instagram} · {t('footer.rights')}
+        © {new Date().getFullYear()} {isHackaton ? contact.name : `Dronesur${LEGAL.simboloMarca}`}
+        {contact.instagram ? ` · @${contact.instagram}` : ''} · {t('footer.rights')}
       </div>
     </footer>
   )
