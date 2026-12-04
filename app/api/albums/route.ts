@@ -3,7 +3,6 @@ import { readJSON, updateJSON } from '@/lib/kv'
 import { categorySlugs } from '@/lib/categories-db'
 import { fail, serverError, requireAdmin } from '@/lib/api'
 import { scheduleCloudinaryRelease } from '@/lib/cloudinary-cleanup'
-import { siteOfRequest, skey } from '@/lib/site-scope'
 
 // Álbumes = "carpetas" dentro de una categoría (ej. dentro de "Eventos": la boda de
 // García-Pérez, la comunión de Pedro...). Cada foto/vídeo se puede asociar a un álbum
@@ -29,10 +28,9 @@ type Album = {
 
 type MediaItem = { id: string; albumId?: string; [k: string]: unknown }
 
-export async function GET(req: Request) {
-  const site = siteOfRequest(req)
+export async function GET() {
   try {
-    const albums = await readJSON<Album[]>(skey(site, ALBUMS_KEY), [])
+    const albums = await readJSON<Album[]>(ALBUMS_KEY, [])
     return NextResponse.json(albums, { headers: { 'Cache-Control': 'no-store' } })
   } catch {
     return NextResponse.json([])
@@ -40,7 +38,6 @@ export async function GET(req: Request) {
 }
 
 export async function POST(req: Request) {
-  const site = siteOfRequest(req)
   const denied = await requireAdmin(req)
   if (denied) return denied
 
@@ -59,7 +56,7 @@ export async function POST(req: Request) {
 
   try {
     // Vale cualquier categoría de servicio que exista (incluidas las creadas desde el admin).
-    const slugs = await categorySlugs(site)
+    const slugs = await categorySlugs()
     if (!album?.category || !slugs.includes(album.category)) {
       return fail('Categoría no válida', 400)
     }
@@ -69,7 +66,7 @@ export async function POST(req: Request) {
       title: title.slice(0, 120),
       createdAt: Date.now(),
     }
-    const updated = await updateJSON<Album[]>(skey(site, ALBUMS_KEY), [], (albums) => [...albums, newAlbum])
+    const updated = await updateJSON<Album[]>(ALBUMS_KEY, [], (albums) => [...albums, newAlbum])
     return NextResponse.json({ albums: updated })
   } catch (e) {
     return serverError(e)
@@ -77,17 +74,16 @@ export async function POST(req: Request) {
 }
 
 export async function DELETE(req: Request) {
-  const site = siteOfRequest(req)
   const denied = await requireAdmin(req)
   if (denied) return denied
   try {
     const { id } = await req.json()
 
     let removedUrls: string[] = []
-    const updatedAlbums = await updateJSON<Album[]>(skey(site, ALBUMS_KEY), [], async (albums) => {
+    const updatedAlbums = await updateJSON<Album[]>(ALBUMS_KEY, [], async (albums) => {
       // Al borrar un álbum, se borran también las fotos/vídeos que tuviera dentro,
       // para no dejar archivos "huérfanos" sin carpeta.
-      await updateJSON<MediaItem[]>(skey(site, MEDIA_KEY), [], (media) => {
+      await updateJSON<MediaItem[]>(MEDIA_KEY, [], (media) => {
         removedUrls = media.filter((m) => m.albumId === id).map((m) => (typeof m.url === 'string' ? m.url : ''))
         return media.filter((m) => m.albumId !== id)
       })

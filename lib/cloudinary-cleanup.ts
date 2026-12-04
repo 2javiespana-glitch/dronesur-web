@@ -2,7 +2,6 @@ import { createHash } from 'node:crypto'
 import { after } from 'next/server'
 import { configuredAccounts } from '@/lib/cloudinary'
 import { redis } from '@/lib/kv'
-import { ALL_SITES, skey } from '@/lib/site-scope'
 
 // Borra de Cloudinary los archivos que ya no usa la web.
 //
@@ -21,11 +20,7 @@ import { ALL_SITES, skey } from '@/lib/site-scope'
 
 // Sitios de la base de datos donde la web guarda direcciones de archivos de Cloudinary.
 // (dronesur:links = las fotos y vídeos del carrusel de las páginas de aviso de los carteles)
-// Se miran las dos webs (dronesur.es y /hackaton): comparten las cuentas de Cloudinary, así que un archivo que usa una
-// de ellas nunca se borra porque la otra lo quite de su lista.
-const KEYS_WITH_FILES = ALL_SITES.flatMap((site) =>
-  ['dronesur:media', 'dronesur:content', 'dronesur:categories', 'dronesur:settings', 'dronesur:links'].map((key) => skey(site, key)),
-)
+const KEYS_WITH_FILES = ['dronesur:media', 'dronesur:content', 'dronesur:categories', 'dronesur:settings', 'dronesur:links']
 
 export type CloudinaryAsset = {
   cloudName: string

@@ -1,9 +1,8 @@
 import { NextResponse } from 'next/server'
 import { CATEGORIES as SEED_CATEGORIES, DEFAULT_INCLUDE_KEYS, type Category, type Localized } from '@/lib/content'
 import { updateJSON } from '@/lib/kv'
-import { CATEGORIES_KEY, readCategories, seedCategories } from '@/lib/categories-db'
+import { CATEGORIES_KEY, readCategories } from '@/lib/categories-db'
 import { fail, serverError, requireAdmin } from '@/lib/api'
-import { siteOfRequest, skey } from '@/lib/site-scope'
 
 // Categorías de servicio (las tarjetas de la portada y sus subpáginas /servicios/<slug>).
 // Se pueden crear y ocultar desde el panel de admin.
@@ -75,18 +74,16 @@ function cleanLocalized(input: unknown, max: number): Localized {
   return { es, en }
 }
 
-export async function GET(req: Request) {
-  const site = siteOfRequest(req)
+export async function GET() {
   try {
-    return NextResponse.json(await readCategories(site), { headers: { 'Cache-Control': 'no-store' } })
+    return NextResponse.json(await readCategories(), { headers: { 'Cache-Control': 'no-store' } })
   } catch {
     // Si la base de datos aún no está conectada, la web no se rompe: se usan las de siempre.
-    return NextResponse.json(seedCategories(site))
+    return NextResponse.json(SEED_CATEGORIES)
   }
 }
 
 export async function POST(req: Request) {
-  const site = siteOfRequest(req)
   const denied = await requireAdmin(req)
   if (denied) return denied
 
@@ -103,7 +100,7 @@ export async function POST(req: Request) {
     if (!title.es) return fail('Ponle al menos un título en español.', 400)
 
     try {
-      const categories = await updateJSON<Category[]>(skey(site, CATEGORIES_KEY), seedCategories(site), (current) => {
+      const categories = await updateJSON<Category[]>(CATEGORIES_KEY, SEED_CATEGORIES, (current) => {
         const slug = uniqueSlug(
           slugify(title.es),
           current.map((c) => c.slug),
@@ -138,7 +135,7 @@ export async function POST(req: Request) {
     if (!slug) return fail('Falta la categoría.', 400)
 
     try {
-      const categories = await updateJSON<Category[]>(skey(site, CATEGORIES_KEY), seedCategories(site), (current) => {
+      const categories = await updateJSON<Category[]>(CATEGORIES_KEY, SEED_CATEGORIES, (current) => {
         if (!current.some((c) => c.slug === slug)) throw new Error('NOT_FOUND')
         return current.map((c) => {
           if (c.slug !== slug) return c
@@ -174,7 +171,7 @@ export async function POST(req: Request) {
     if (!slug || !direction) return fail('Faltan datos para mover la categoría.', 400)
 
     try {
-      const categories = await updateJSON<Category[]>(skey(site, CATEGORIES_KEY), seedCategories(site), (current) => {
+      const categories = await updateJSON<Category[]>(CATEGORIES_KEY, SEED_CATEGORIES, (current) => {
         const from = current.findIndex((c) => c.slug === slug)
         if (from < 0) throw new Error('NOT_FOUND')
         const to = direction === 'before' ? from - 1 : from + 1

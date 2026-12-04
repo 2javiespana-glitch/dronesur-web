@@ -2,11 +2,8 @@
 
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react'
 import { usePathname } from 'next/navigation'
-import { SITE, type Lang } from '@/lib/content'
-import { HACKATON_CONTACT, packify, translateFor, type SiteContact } from '@/lib/hackaton-copy'
-import { isUalPath, splitHackaton, splitUal } from '@/lib/i18n-routes'
-import { LEGAL } from '@/lib/legal'
-import { isHackatonPath, type SiteId } from '@/lib/site-scope'
+import { type Lang, translate } from '@/lib/content'
+import { isUalPath, splitUal } from '@/lib/i18n-routes'
 
 type Theme = 'light' | 'dark'
 
@@ -14,10 +11,6 @@ type SiteContextValue = {
   theme: Theme
   lang: Lang
   isUal: boolean // true en la cara /ual (la que lleva la oferta)
-  site: SiteId // 'hackaton' en /hackaton (otra web, con sus propios datos); 'main' en dronesur.es y /ual
-  isHackaton: boolean
-  contact: SiteContact // WhatsApp, correo, Instagram y nombre de la web en la que estás
-  vocab: (text: string) => string // en /hackaton, «categoría» pasa a «pack» (solo cambia el texto del admin)
   toggleTheme: () => void
   setLang: (lang: Lang) => void
   toggleLang: () => void
@@ -29,28 +22,17 @@ const SiteContext = createContext<SiteContextValue | null>(null)
 
 const THEME_KEY = 'dronesur-theme'
 
-// Los datos de contacto de dronesur.es y /ual (los de siempre). Los de /hackaton están en lib/hackaton-copy.ts.
-const MAIN_CONTACT: SiteContact = {
-  name: SITE.name,
-  whatsapp: SITE.whatsapp,
-  email: LEGAL.email,
-  instagram: SITE.instagram,
-  instagramUrl: SITE.instagramUrl,
-}
-const keepText = (text: string) => text
-
 // El idioma lo decide la dirección de la página: /en y todo lo que cuelga de /en está en inglés; el resto,
 // en español. Ya no se recuerda en el navegador (antes una visita a /en hacía que la dirección en español
 // se mostrara en inglés). El botón ES/EN de la cabecera es lo que lleva de una a otra.
 function langFromPath(pathname: string | null): Lang {
-  const path = splitUal(splitHackaton(pathname ?? '').rest).rest // /ual/en y /hackaton/en cuentan igual que /en
+  const path = splitUal(pathname ?? '').rest // /ual/en cuenta igual que /en
   return path === '/en' || path.startsWith('/en/') ? 'en' : 'es'
 }
 
 export function SiteProvider({ children }: { children: React.ReactNode }) {
   const pathname = usePathname()
   const isUal = isUalPath(pathname)
-  const site: SiteId = isHackatonPath(pathname) ? 'hackaton' : 'main'
   const [theme, setTheme] = useState<Theme>('dark')
   const [lang, setLangState] = useState<Lang>(() => langFromPath(pathname))
 
@@ -91,7 +73,7 @@ export function SiteProvider({ children }: { children: React.ReactNode }) {
     setLang(lang === 'es' ? 'en' : 'es')
   }, [lang, setLang])
 
-  const t = useCallback((key: string) => translateFor(site, key, lang), [site, lang])
+  const t = useCallback((key: string) => translate(key, lang), [lang])
   const tl = useCallback(
     (value: { es: string; en: string }) => value[lang],
     [lang],
@@ -99,20 +81,7 @@ export function SiteProvider({ children }: { children: React.ReactNode }) {
 
   return (
     <SiteContext.Provider
-      value={{
-        theme,
-        lang,
-        isUal,
-        site,
-        isHackaton: site === 'hackaton',
-        contact: site === 'hackaton' ? HACKATON_CONTACT : MAIN_CONTACT,
-        vocab: site === 'hackaton' ? packify : keepText,
-        toggleTheme,
-        setLang,
-        toggleLang,
-        t,
-        tl,
-      }}
+      value={{ theme, lang, isUal, toggleTheme, setLang, toggleLang, t, tl }}
     >
       {children}
     </SiteContext.Provider>
@@ -133,7 +102,7 @@ export function LangOverride({ lang, children }: { lang: Lang; children: React.R
     () => ({
       ...parent,
       lang,
-      t: (key: string) => translateFor(parent.site, key, lang),
+      t: (key: string) => translate(key, lang),
       tl: (v: { es: string; en: string }) => v[lang],
     }),
     [parent, lang],

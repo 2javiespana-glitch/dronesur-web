@@ -19,7 +19,7 @@ type HeroProps = {
 }
 
 export function Hero({ videos, music, scrollTo = 'servicios' }: HeroProps) {
-  const { t, lang, isHackaton, contact } = useSite()
+  const { t, lang } = useSite()
   const localePath = useLocalePath()
   const { reduceMotion } = useA11y()
   const [index, setIndex] = useState(0)
@@ -342,7 +342,7 @@ export function Hero({ videos, music, scrollTo = 'servicios' }: HeroProps) {
       return (
         <div className="flex h-full w-full items-center justify-center bg-gradient-to-br from-[#0b0e14] to-[#1a1f2b]">
           <span className="text-2xl font-extrabold tracking-wide text-white/60 sm:text-3xl">
-            {isHackaton ? contact.name : <>Drone<span className="text-[var(--gold)]">sur</span></>}
+            Drone<span className="text-[var(--gold)]">sur</span>
           </span>
         </div>
       )

@@ -33,8 +33,6 @@ import { MOBILE_VIDEO_WIDTH, isAllowedEmbed, playableVideoUrl } from '@/lib/medi
 import { detectFile, detectLink } from '@/lib/media-detect'
 import { SHOWCASE_CATEGORY, SHOWCASE_LIMITS, SHOWCASE_MAX_ITEMS } from '@/lib/showcase'
 import { AutoSaveStatus, useAutoSave } from '@/lib/use-autosave'
-import { useSite } from '@/components/site-provider'
-import { HACKATON_PACKS } from '@/lib/hackaton-copy'
 import {
   type AlbumItem,
   type MediaItem,
@@ -610,7 +608,6 @@ function CategoryForm({
   // true = sin botón: se guarda solo al editar, al cerrar la ventana y al salir (categorías ya creadas).
   autosave?: boolean
 }) {
-  const { vocab } = useSite() // en /hackaton, «categoría» se escribe «pack»
   const [t, setT] = useState<CategoryTexts>(initial)
   const [saving, setSaving] = useState(false)
   const [message, setMessage] = useState<{ ok: boolean; text: string } | null>(null)
@@ -683,7 +680,7 @@ function CategoryForm({
             </div>
             <div>
               <label className="mb-1 flex justify-between text-xs font-medium">
-                <span>{vocab('Descripción (dentro de la categoría)')}</span>
+                <span>Descripción (dentro de la categoría)</span>
                 <span className="text-muted-foreground">{t.description[col.lang].length}/4000</span>
               </label>
               <textarea
@@ -700,7 +697,7 @@ function CategoryForm({
               />
             </div>
             <div>
-              <label className="mb-1 block text-xs font-medium">{vocab('Puntos propios de esta categoría (una línea por punto, máximo 10)')}</label>
+              <label className="mb-1 block text-xs font-medium">Puntos propios de esta categoría (una línea por punto, máximo 10)</label>
               <textarea
                 rows={5}
                 value={t.includes[col.lang]}
@@ -733,11 +730,10 @@ function CategoryForm({
       </p>
 
       <fieldset className="rounded-xl border border-border p-4">
-        <legend className="px-2 text-xs font-semibold">{vocab('Puntos «de siempre» con tick en esta categoría')}</legend>
+        <legend className="px-2 text-xs font-semibold">Puntos «de siempre» con tick en esta categoría</legend>
         <p className="mb-3 text-[11px] text-muted-foreground">
-          {vocab(
-            'Son los mismos de «Incluido en el precio» (sección Cobertura). Marca los que quieres que se vean en esta categoría y desmarca los que no, por ejemplo para que no se repitan.',
-          )}
+          Son los mismos de «Incluido en el precio» (sección Cobertura). Marca los que quieres que se vean
+          en esta categoría y desmarca los que no, por ejemplo para que no se repitan.
         </p>
         <div className="space-y-2">
           {DEFAULT_INCLUDE_KEYS.map((key) => (
@@ -897,8 +893,7 @@ export function MediaManager({
   password: string
   only?: 'hero' | 'categories' | 'showcase'
 }) {
-  const { vocab, isHackaton } = useSite() // en /hackaton, «categoría» se escribe «pack»
-  const [categories, setCategories] = useState<Category[]>(isHackaton ? HACKATON_PACKS : CATEGORIES)
+  const [categories, setCategories] = useState<Category[]>(CATEGORIES)
   const [media, setMedia] = useState<MediaItem[]>([])
   const [albums, setAlbums] = useState<AlbumItem[]>([])
   const [loading, setLoading] = useState(true)
@@ -1388,7 +1383,7 @@ export function MediaManager({
         />
       )}
       {showNewCategory && (
-        <Modal title={vocab('Nueva categoría')} onClose={() => setShowNewCategory(false)} wide>
+        <Modal title="Nueva categoría" onClose={() => setShowNewCategory(false)} wide>
           <CategoryForm
             initial={{
               title: EMPTY_LOCALIZED,
@@ -1398,7 +1393,7 @@ export function MediaManager({
               defaultIncludes: [],
               price: EMPTY_LOCALIZED,
             }}
-            submitLabel={vocab('Crear categoría')}
+            submitLabel="Crear categoría"
             onSubmit={createCategory}
           />
           <p className="mt-3 text-xs text-muted-foreground">
@@ -1455,7 +1450,7 @@ export function MediaManager({
     return (
       <div ref={topRef} className="mt-10 scroll-mt-4">
         <button type="button" onClick={() => setOpenSlug(null)} className={secondaryButton}>
-          <ArrowLeft className="h-4 w-4" /> {only === 'hero' || only === 'showcase' ? 'Volver' : vocab('Volver a categorías')}
+          <ArrowLeft className="h-4 w-4" /> {only === 'hero' || only === 'showcase' ? 'Volver' : 'Volver a categorías'}
         </button>
         <h2 className="mt-4 text-xl font-bold">{isShowcase ? 'Carrusel de la sección de oportunidad' : 'Carrusel de inicio'}</h2>
         {isShowcase ? (
@@ -1468,9 +1463,8 @@ export function MediaManager({
           <p className="text-sm text-muted-foreground">
             Los vídeos que se ven al abrir la web, uno detrás de otro. Solo se admiten vídeos.
             <br />
-            {vocab(
-              'Debajo de cada vídeo elige a qué categoría lleva el botón que sale en el carrusel («Ver Inmobiliaria», etc.). Si lo dejas en «Sin botón», ese vídeo sale sin enlace.',
-            )}
+            Debajo de cada vídeo elige a qué categoría lleva el botón que sale en el carrusel («Ver Inmobiliaria»,
+            etc.). Si lo dejas en «Sin botón», ese vídeo sale sin enlace.
           </p>
         )}
         <p className="mt-2 text-sm text-muted-foreground">
@@ -1563,7 +1557,7 @@ export function MediaManager({
                 <select
                   value={item.linkSlug ?? ''}
                   onChange={(e) => void saveLink(item.id, e.target.value)}
-                  aria-label={vocab('Categoría a la que lleva el botón de este vídeo')}
+                  aria-label="Categoría a la que lleva el botón de este vídeo"
                   className="w-full rounded-lg border border-input bg-background px-2 py-1.5 text-xs outline-none focus:border-[var(--gold)]"
                 >
                   <option value="">Sin botón</option>
@@ -1604,14 +1598,14 @@ export function MediaManager({
     return (
       <div ref={topRef} className="mt-10 scroll-mt-4">
         <button type="button" onClick={() => { setOpenSlug(null); setShowTexts(false); setErrors([]); setNotes([]) }} className={secondaryButton}>
-          <ArrowLeft className="h-4 w-4" /> {vocab('Volver a categorías')}
+          <ArrowLeft className="h-4 w-4" /> Volver a categorías
         </button>
 
         <div className="mt-4 flex flex-wrap items-start justify-between gap-3">
           <div className="min-w-0">
             <h2 className="text-xl font-bold">{openCategory.title.es}</h2>
             <p className="text-sm text-muted-foreground">
-              {openCategory.price.es || 'Sin precio'} · {isHackaton ? `/hackaton/packs/${slug}` : `/servicios/${slug}`}
+              {openCategory.price.es || 'Sin precio'} · /servicios/{slug}
             </p>
           </div>
           <div className="flex flex-wrap items-center gap-2">
@@ -1635,7 +1629,7 @@ export function MediaManager({
 
         {showTexts && (
           <div className="mt-4 rounded-2xl border border-border bg-card p-5">
-            <h3 className="mb-4 text-base font-bold">{vocab('Textos de la categoría')}</h3>
+            <h3 className="mb-4 text-base font-bold">Textos de la categoría</h3>
             <CategoryForm
               initial={{
                 title: openCategory.title,
@@ -1663,7 +1657,7 @@ export function MediaManager({
           <div className="min-w-0 flex-1">
             <p className="text-sm font-bold">Portada de la tarjeta</p>
             <p className="text-xs text-muted-foreground">
-              {vocab('La foto que se ve en la portada de la web para esta categoría.')}
+              La foto que se ve en la portada de la web para esta categoría.
             </p>
           </div>
           <input
@@ -1816,11 +1810,10 @@ export function MediaManager({
         </>
       ) : (
         <>
-          <h2 className="text-xl font-bold">{vocab('Categorías, fotos y vídeos')}</h2>
+          <h2 className="text-xl font-bold">Categorías, fotos y vídeos</h2>
           <p className="text-sm text-muted-foreground">
-            {vocab(
-              'Entra en una categoría para ver su contenido, añadir fotos y vídeos o eliminarlos. También puedes cambiar sus textos y su portada.',
-            )}
+            Entra en una categoría para ver su contenido, añadir fotos y vídeos o eliminarlos. También puedes
+            cambiar sus textos y su portada.
           </p>
         </>
       )}
@@ -1958,7 +1951,7 @@ export function MediaManager({
             className="flex min-h-48 flex-col items-center justify-center gap-2 rounded-2xl border-2 border-dashed border-border text-center transition hover:border-[var(--gold)] hover:text-gold"
           >
             <Plus className="h-8 w-8" />
-            <span className="text-sm font-semibold">{vocab('Nueva categoría')}</span>
+            <span className="text-sm font-semibold">Nueva categoría</span>
           </button>
           )}
         </div>

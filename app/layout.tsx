@@ -68,7 +68,6 @@ const themeScript = `
     // El idioma lo marca la dirección: /en... (y /ual/en...) en inglés, el resto en español.
     var p = location.pathname;
     if (p === '/ual' || p.indexOf('/ual/') === 0) p = p.slice(4) || '/';
-    if (p === '/hackaton' || p.indexOf('/hackaton/') === 0) p = p.slice(9) || '/';
     el.setAttribute('lang', p === '/en' || p.indexOf('/en/') === 0 ? 'en' : 'es');
   } catch (e) {
     document.documentElement.classList.add('dark');

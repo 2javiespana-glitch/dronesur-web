@@ -9,7 +9,6 @@ import {
   type QuoteStatus,
   type QuotesConfig,
 } from '@/lib/quotes'
-import { siteOfRequest, skey, type SiteId } from '@/lib/site-scope'
 
 // Solicitudes de presupuesto.
 // Cuando alguien rellena el formulario y pulsa «WhatsApp» o «Correo», la solicitud se guarda aquí
@@ -30,9 +29,9 @@ const MAX_STORED = 500
 const MAX_PER_HOUR = 30 // por conexión. Es generoso a propósito: en una universidad comparten la misma IP.
 const STATUSES: QuoteStatus[] = ['new', 'contacted', 'closed']
 
-async function readConfig(site: SiteId): Promise<QuotesConfig> {
+async function readConfig(): Promise<QuotesConfig> {
   try {
-    const stored = await readJSON<Partial<QuotesConfig> | null>(skey(site, CONFIG_KEY), null)
+    const stored = await readJSON<Partial<QuotesConfig> | null>(CONFIG_KEY, null)
     return { enabled: typeof stored?.enabled === 'boolean' ? stored.enabled : DEFAULT_QUOTES_CONFIG.enabled }
   } catch {
     return DEFAULT_QUOTES_CONFIG
@@ -78,17 +77,17 @@ function visitorInfo(req: Request) {
 }
 
 // Evita avisos repetidos de la misma conexión durante 10 minutos.
-async function firstNoticeRecently(req: Request, site: SiteId): Promise<boolean> {
+async function firstNoticeRecently(req: Request): Promise<boolean> {
   try {
-    const res = await redis(['SET', skey(site, `dronesur:quotes:notified:${clientHash(req)}`), '1', 'EX', '600', 'NX'])
+    const res = await redis(['SET', `dronesur:quotes:notified:${clientHash(req)}`, '1', 'EX', '600', 'NX'])
     return res === 'OK'
   } catch {
     return true // si falla la base de datos, mejor avisar que quedarse callado
   }
 }
 
-async function underRateLimit(req: Request, site: SiteId): Promise<boolean> {
-  const key = skey(site, `dronesur:quotes:rl:${clientHash(req)}`)
+async function underRateLimit(req: Request): Promise<boolean> {
+  const key = `dronesur:quotes:rl:${clientHash(req)}`
   await redis(['SET', key, '0', 'EX', '3600', 'NX'])
   return Number(await redis(['INCR', key])) <= MAX_PER_HOUR
 }
@@ -117,26 +116,24 @@ function telegramText(q: Quote, req: Request): string {
 }
 
 export async function GET(req: Request) {
-  const site = siteOfRequest(req)
   const url = new URL(req.url)
   if (url.searchParams.get('config') === '1') {
-    const config = await readConfig(site)
+    const config = await readConfig()
     return NextResponse.json({ enabled: config.enabled }, { headers: { 'Cache-Control': 'no-store' } })
   }
 
   const denied = await requireAdmin(req)
   if (denied) return denied
   try {
-    const quotes = await readJSON<Quote[]>(skey(site, KEY), [])
+    const quotes = await readJSON<Quote[]>(KEY, [])
     quotes.sort((a, b) => b.createdAt - a.createdAt)
-    return NextResponse.json({ quotes, config: await readConfig(site) }, { headers: { 'Cache-Control': 'no-store' } })
+    return NextResponse.json({ quotes, config: await readConfig() }, { headers: { 'Cache-Control': 'no-store' } })
   } catch (e) {
     return serverError(e)
   }
 }
 
 export async function POST(req: Request) {
-  const site = siteOfRequest(req)
   let body: {
     action?: string
     quote?: Record<string, unknown>
@@ -157,7 +154,7 @@ export async function POST(req: Request) {
     if (text(input.website, 200)) return NextResponse.json({ ok: true, saved: false })
 
     try {
-      const config = await readConfig(site)
+      const config = await readConfig()
       if (!config.enabled) return NextResponse.json({ ok: true, saved: false })
 
       const quote: Quote = {
@@ -176,11 +173,10 @@ export async function POST(req: Request) {
       if (!quote.service && !quote.location && !quote.details && !quote.contact) {
         return NextResponse.json({ ok: true, saved: false })
       }
-      if (!(await underRateLimit(req, site))) return fail('Demasiadas solicitudes seguidas. Inténtalo más tarde.', 429)
+      if (!(await underRateLimit(req))) return fail('Demasiadas solicitudes seguidas. Inténtalo más tarde.', 429)
 
-      await updateJSON<Quote[]>(skey(site, KEY), [], (quotes) => [...quotes, quote].slice(-MAX_STORED))
-      // El aviso por Telegram es solo de dronesur.es: las solicitudes de /hackaton se guardan en su admin, sin avisarte.
-      if (site === 'main' && worthNotifying(quote) && (await firstNoticeRecently(req, site))) {
+      await updateJSON<Quote[]>(KEY, [], (quotes) => [...quotes, quote].slice(-MAX_STORED))
+      if (worthNotifying(quote) && (await firstNoticeRecently(req))) {
         await notifyTelegram(telegramText(quote, req))
       }
       return NextResponse.json({ ok: true, saved: true })
@@ -196,7 +192,7 @@ export async function POST(req: Request) {
   if (body.action === 'setConfig') {
     try {
       const config: QuotesConfig = { enabled: body.config?.enabled === true }
-      await writeJSON(skey(site, CONFIG_KEY), config)
+      await writeJSON(CONFIG_KEY, config)
       return NextResponse.json({ config })
     } catch (e) {
       return serverError(e)
@@ -207,7 +203,7 @@ export async function POST(req: Request) {
     const status = STATUSES.find((s) => s === body.status)
     if (!body.id || !status) return fail('Datos no válidos.', 400)
     try {
-      const quotes = await updateJSON<Quote[]>(skey(site, KEY), [], (list) =>
+      const quotes = await updateJSON<Quote[]>(KEY, [], (list) =>
         list.map((q) => (q.id === body.id ? { ...q, status } : q)),
       )
       return NextResponse.json({ quotes: quotes.sort((a, b) => b.createdAt - a.createdAt) })
@@ -220,12 +216,11 @@ export async function POST(req: Request) {
 }
 
 export async function DELETE(req: Request) {
-  const site = siteOfRequest(req)
   const denied = await requireAdmin(req)
   if (denied) return denied
   try {
     const { id } = await req.json()
-    const quotes = await updateJSON<Quote[]>(skey(site, KEY), [], (list) => list.filter((q) => q.id !== id))
+    const quotes = await updateJSON<Quote[]>(KEY, [], (list) => list.filter((q) => q.id !== id))
     return NextResponse.json({ quotes: quotes.sort((a, b) => b.createdAt - a.createdAt) })
   } catch (e) {
     return serverError(e)

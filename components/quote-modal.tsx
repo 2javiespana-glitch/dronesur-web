@@ -10,13 +10,13 @@ import {
 } from 'react'
 import { LegalLink } from '@/components/legal-link'
 import { Mail, X } from 'lucide-react'
-import { CATEGORIES, type Category } from '@/lib/content'
-import { HACKATON_PACKS } from '@/lib/hackaton-copy'
+import { CATEGORIES, SITE, type Category } from '@/lib/content'
 import { trackEvent } from '@/lib/analytics'
 import { useSite } from '@/components/site-provider'
 import { WhatsAppIcon } from '@/components/icons'
 import { openEmail } from '@/lib/email-link'
 import { useDialogFocus } from '@/lib/use-dialog-focus'
+import { LEGAL } from '@/lib/legal'
 import {
   FALLBACK_DISCOUNT_MESSAGE,
   normalizeQuoteDiscount,
@@ -30,7 +30,7 @@ type QuoteContextValue = {
 const QuoteContext = createContext<QuoteContextValue | null>(null)
 
 export function QuoteProvider({ children }: { children: React.ReactNode }) {
-  const { t, tl, lang, isUal, isHackaton, contact: siteContact } = useSite()
+  const { t, tl, lang, isUal } = useSite()
   const [isOpen, setIsOpen] = useState(false)
   const dialogRef = useRef<HTMLDivElement>(null)
   useDialogFocus(isOpen, dialogRef)
@@ -45,7 +45,7 @@ export function QuoteProvider({ children }: { children: React.ReactNode }) {
   const [discountCfg, setDiscountCfg] = useState<QuoteDiscount | null>(null)
   // Letra pequeña bajo la casilla del descuento (la escribe el admin; vacío = no se muestra).
   const [finePrintCfg, setFinePrintCfg] = useState<{ es: string; en: string }>({ es: '', en: '' })
-  const [categories, setCategories] = useState<Category[]>(isHackaton ? HACKATON_PACKS : CATEGORIES)
+  const [categories, setCategories] = useState<Category[]>(CATEGORIES)
 
   // La oferta solo existe en la cara /ual. En la web principal la casilla nunca sale, aunque esté activada en el admin
   // (y se comprueba aquí, no solo al cargar, porque este formulario sigue montado al pasar de una cara a otra).
@@ -141,15 +141,15 @@ export function QuoteProvider({ children }: { children: React.ReactNode }) {
   const buildMessage = () => {
     const lines: string[] = []
     if (lang === 'es') {
-      lines.push(`¡Hola ${siteContact.name}! Me gustaría pedir un presupuesto.`)
-      if (service) lines.push(`• ${isHackaton ? 'Pack' : 'Servicio'}: ${service}`)
-      if (location) lines.push(`• ${isHackaton ? 'Destino' : 'Localidad'}: ${location}`)
+      lines.push('¡Hola Dronesur! Me gustaría pedir un presupuesto.')
+      if (service) lines.push(`• Servicio: ${service}`)
+      if (location) lines.push(`• Localidad: ${location}`)
       if (details) lines.push(`• Detalles: ${details}`)
       if (discountOn) lines.push(`• ${discountMessage}`)
     } else {
-      lines.push(`Hi ${siteContact.name}! I would like to request a quote.`)
-      if (service) lines.push(`• ${isHackaton ? 'Pack' : 'Service'}: ${service}`)
-      if (location) lines.push(`• ${isHackaton ? 'Destination' : 'Location'}: ${location}`)
+      lines.push('Hi Dronesur! I would like to request a quote.')
+      if (service) lines.push(`• Service: ${service}`)
+      if (location) lines.push(`• Location: ${location}`)
       if (details) lines.push(`• Details: ${details}`)
       if (discountOn) lines.push(`• ${discountMessage}`)
     }
@@ -184,8 +184,7 @@ export function QuoteProvider({ children }: { children: React.ReactNode }) {
     e.preventDefault()
     recordQuote('whatsapp')
     trackLead('whatsapp')
-    // Sin número (como /hackaton hasta que lo rellenes en lib/hackaton-copy.ts), WhatsApp abre el selector de contactos.
-    const url = `https://wa.me/${siteContact.whatsapp}?text=${encodeURIComponent(buildMessage())}`
+    const url = `https://wa.me/${SITE.whatsapp}?text=${encodeURIComponent(buildMessage())}`
     window.open(url, '_blank', 'noopener,noreferrer')
     setIsOpen(false)
   }
@@ -195,7 +194,7 @@ export function QuoteProvider({ children }: { children: React.ReactNode }) {
     recordQuote('email')
     trackLead('email')
     const subject = lang === 'es' ? 'Solicitud de presupuesto' : 'Quote request'
-    openEmail(siteContact.email, subject, buildMessage())
+    openEmail(LEGAL.email, subject, buildMessage())
     setIsOpen(false)
   }
 

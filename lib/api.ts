@@ -20,7 +20,7 @@ export function serverError(e: unknown) {
 // Devuelve null si quien llama es el admin; si no, devuelve la respuesta de error que
 // hay que enviar (contraseña mal, bloqueado por demasiados intentos, falta configurar...).
 export async function requireAdmin(req: Request): Promise<NextResponse | null> {
-  if (!adminPasswordConfigured(req)) {
+  if (!adminPasswordConfigured()) {
     return fail('Falta configurar ADMIN_PASSWORD en Vercel (Settings > Environment Variables).', 500)
   }
   const status = await adminStatus(req)

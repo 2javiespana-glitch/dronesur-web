@@ -5,7 +5,7 @@ import { SITE_URL } from '@/lib/seo'
 // El panel de administración y las rutas internas (/api) se dejan fuera.
 export default function robots(): MetadataRoute.Robots {
   return {
-    rules: { userAgent: '*', allow: '/', disallow: ['/admin', '/api/', '/hackaton'] },
+    rules: { userAgent: '*', allow: '/', disallow: ['/admin', '/api/'] },
     sitemap: `${SITE_URL}/sitemap.xml`,
   }
 }

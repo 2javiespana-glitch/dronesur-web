@@ -1,5 +1,4 @@
 import type { Lang } from '@/lib/content'
-import { HACKATON_PREFIX } from '@/lib/site-scope'
 
 // ---------- Las dos «caras» de la web ----------
 // La web existe dos veces con los MISMOS datos (categorías, fotos, vídeos, reseñas...):
@@ -93,58 +92,6 @@ function alternateBase(pathname: string, target: Lang): string | null {
   return null
 }
 
-// ---------- La cara /hackaton (otra web, con sus propios datos) ----------
-// /hackaton es una web aparte (ver lib/site-scope.ts) con sus «packs» en lugar de servicios:
-//   español:  /hackaton                /hackaton/packs/<pack>
-//   inglés:   /hackaton/en             /hackaton/en/packs/<pack>
-// Sus páginas legales también cuelgan de /hackaton. Estas funciones son las gemelas de las de /ual y no las tocan.
-
-// Separa el «/hackaton» de una dirección:  '/hackaton' → '/'   '/hackaton/en#x' → '/en#x'
-export function splitHackaton(path: string): { hackaton: boolean; rest: string } {
-  if (path === HACKATON_PREFIX) return { hackaton: true, rest: '/' }
-  const next = path.charAt(HACKATON_PREFIX.length)
-  if (path.startsWith(HACKATON_PREFIX) && (next === '/' || next === '#' || next === '?')) {
-    const rest = path.slice(HACKATON_PREFIX.length)
-    return { hackaton: true, rest: rest.startsWith('/') ? rest : `/${rest}` }
-  }
-  return { hackaton: false, rest: path }
-}
-
-// Pone «/hackaton» delante:  '/' → '/hackaton'   '/#packs' → '/hackaton#packs'
-export function joinHackaton(rest: string): string {
-  if (rest === '/') return HACKATON_PREFIX
-  if (rest.startsWith('/#') || rest.startsWith('/?')) return `${HACKATON_PREFIX}${rest.slice(1)}`
-  return `${HACKATON_PREFIX}${rest}`
-}
-
-// Dirección de /hackaton para un enlace escrito «a la manera de siempre» (/servicios/x, /#servicios, /aviso-legal...).
-// Los servicios pasan a ser packs (el ancla «#servicios» de la portada se conserva). Lo que no existe en /hackaton (ciudades, carteles...) se queda como está.
-export function hackatonLocalePath(path: string, lang: Lang): string {
-  const { hackaton, rest: given } = splitHackaton(path)
-  if (hackaton) return path // ya es una dirección de /hackaton
-  let rest = given.startsWith('/servicios/') ? `/packs/${given.slice('/servicios/'.length)}` : given
-  const inSite = rest === '/' || rest.startsWith('/#') || rest.startsWith('/packs/') || isLegalPath(rest)
-  if (!inSite) return path
-  if (lang === 'en' && !isLegalPath(rest)) {
-    if (rest === '/') rest = '/en'
-    else if (rest.startsWith('/#')) rest = `/en${rest.slice(1)}`
-    else if (rest.startsWith('/packs/')) rest = `/en/packs/${rest.slice('/packs/'.length)}`
-  }
-  return joinHackaton(rest)
-}
-
-// Dirección equivalente de la página actual de /hackaton en el otro idioma (null si no tiene).
-function hackatonAlternate(rest: string, target: Lang): string | null {
-  if (target === 'en') {
-    if (rest === '/') return '/en'
-    const pack = rest.match(/^\/packs\/([^/?#]+)$/)
-    return pack ? `/en/packs/${pack[1]}` : null
-  }
-  if (rest === '/en') return '/'
-  const pack = rest.match(/^\/en\/packs\/([^/?#]+)$/)
-  return pack ? `/packs/${pack[1]}` : null
-}
-
 export function toEnglishPath(path: string): string {
   return viaUal(path, toEnglishBase)
 }
@@ -154,11 +101,6 @@ export function toSpanishPath(path: string): string {
 }
 
 export function alternatePath(pathname: string, target: Lang): string | null {
-  const face = splitHackaton(pathname)
-  if (face.hackaton) {
-    const out = hackatonAlternate(face.rest, target)
-    return out ? joinHackaton(out) : null
-  }
   const { ual, rest } = splitUal(pathname)
   const out = alternateBase(rest, target)
   return out && ual ? joinUal(out) : out

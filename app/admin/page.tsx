@@ -37,7 +37,7 @@ type Draft = Omit<Review, 'id'> & { date?: string } // date = 'YYYY-MM-DD' (vac�
 const EMPTY: Draft = { name: '', role: '', rating: 0, text: '', date: '' }
 
 export default function AdminPage() {
-  const { t, isHackaton, contact, vocab } = useSite() // /hackaton usa este mismo admin, con sus propios datos
+  const { t } = useSite()
   const router = useRouter()
   const [reviews, setReviews] = useState<Review[]>([])
   const [reviewsError, setReviewsError] = useState('')
@@ -277,7 +277,7 @@ export default function AdminPage() {
       setLeaving(false)
       return
     }
-    router.push(isHackaton ? '/hackaton' : '/')
+    router.push('/')
   }
 
   const login = async (e: React.FormEvent) => {
@@ -372,13 +372,11 @@ export default function AdminPage() {
   )
   const sectionClass = 'mt-14 scroll-mt-20'
 
-  // En /hackaton no hay oferta de bienvenida ni carteles con enlaces cortos: esas secciones no salen.
-  const HIDDEN_IN_HACKATON = ['admin-descuento', 'admin-oportunidad', 'admin-enlaces']
   const INDEX: { id: string; label: string }[] = [
     { id: 'admin-inicio', label: 'Inicio' },
     { id: 'admin-descuento', label: 'Descuento' },
     { id: 'admin-oportunidad', label: 'Oportunidad' },
-    { id: 'admin-servicios', label: isHackaton ? 'Packs' : 'Servicios' },
+    { id: 'admin-servicios', label: 'Servicios' },
     { id: 'admin-sobre', label: 'Sobre nosotros' },
     { id: 'admin-piloto', label: 'Piloto' },
     { id: 'admin-cobertura', label: 'Cobertura' },
@@ -388,7 +386,7 @@ export default function AdminPage() {
     { id: 'admin-contacto', label: 'Contacto' },
     { id: 'admin-visitas', label: 'Visitas' },
     { id: 'admin-enlaces', label: 'Carteles' },
-  ].filter((i) => !(isHackaton && HIDDEN_IN_HACKATON.includes(i.id)))
+  ]
 
   if (!authed) {
     return (
@@ -402,7 +400,7 @@ export default function AdminPage() {
               <Lock className="h-6 w-6" />
             </span>
             <h1 className="mt-4 text-xl font-bold">{t('admin.login')}</h1>
-            <p className="mt-1 text-sm text-muted-foreground">{isHackaton ? contact.name : 'Dronesur'} · {t('admin.title')}</p>
+            <p className="mt-1 text-sm text-muted-foreground">Dronesur · {t('admin.title')}</p>
           </div>
           <label className="mb-1.5 block text-sm font-medium" htmlFor="pass">
             {t('admin.password')}
@@ -423,7 +421,7 @@ export default function AdminPage() {
             {t('admin.enter')}
           </button>
           <Link
-            href={isHackaton ? '/hackaton' : '/'}
+            href="/"
             className="mt-4 flex items-center justify-center gap-2 text-xs text-muted-foreground transition hover:text-gold"
           >
             <ArrowLeft className="h-3.5 w-3.5" />
@@ -441,7 +439,7 @@ export default function AdminPage() {
         <div>
           <h1 className="text-2xl font-extrabold">{t('admin.title')}</h1>
           <p className="text-sm text-muted-foreground">
-            {isHackaton ? contact.name : <>Drone<span className="text-gold">sur</span></>} · {reviews.length}
+            Drone<span className="text-gold">sur</span> · {reviews.length}
           </p>
         </div>
         <div className="flex items-center gap-2">
@@ -486,7 +484,6 @@ export default function AdminPage() {
       </section>
 
       {/* 2 · BANNER DE BIENVENIDA / DESCUENTO */}
-      {!isHackaton && (<>
       <section id="admin-descuento" className={sectionClass}>
         {sectionHead(2, 'Banner de bienvenida y descuento', 'Un solo interruptor activa o desactiva a la vez el banner de debajo del carrusel y la casilla de descuento del formulario de presupuesto. Abajo editas el texto de cada uno.')}
         {/* Interruptor ÚNICO: activa/desactiva a la vez el banner y la casilla del formulario */}
@@ -843,11 +840,10 @@ export default function AdminPage() {
 
         <MediaManager password={pass} only="showcase" />
       </section>
-      </>)}
 
       {/* 4 · SERVICIOS (categorías, fotos y vídeos) */}
       <section id="admin-servicios" className={sectionClass}>
-        {sectionHead(4, isHackaton ? 'Packs' : 'Servicios', vocab('Las categorías de servicios de la web, con sus fotos, vídeos, álbumes, precios y textos. Siempre visibles.'))}
+        {sectionHead(4, 'Servicios', 'Las categorías de servicios de la web, con sus fotos, vídeos, álbumes, precios y textos. Siempre visibles.')}
         <MediaManager password={pass} only="categories" />
       </section>
 
@@ -1096,12 +1092,10 @@ export default function AdminPage() {
       </section>
 
       {/* 12 · CARTELES Y ENLACES (dronesur.es/cartel1...) */}
-      {!isHackaton && (
       <section id="admin-enlaces" className={sectionClass}>
         {sectionHead(13, 'Carteles y enlaces', 'Direcciones cortas para carteles, tarjetas y QR, con su contador de aperturas. Siempre visible.')}
         <LinksPanel password={pass} />
       </section>
-      )}
     </main>
     </div>
   )

@@ -3,7 +3,6 @@ import { createHash } from 'crypto'
 import { redis, clientHash } from '@/lib/kv'
 import { fail, serverError, requireAdmin } from '@/lib/api'
 import { HOURLY_TTL, HOUR_REF_KEY, HOUR_WEB_KEY, hh, madridDayHour, refField } from '@/lib/hourly-stats'
-import { siteOfRequest, skey } from '@/lib/site-scope'
 
 // Recuento de visitas por provincia, sin formulario.
 // - POST  cualquier visitante que haya aceptado las cookies de estadísticas (lo llama components/visit-tracker.tsx)
@@ -86,7 +85,6 @@ function whereFrom(h: Headers): { province: string; city: string } {
 }
 
 export async function POST(req: Request) {
-  const site = siteOfRequest(req)
   const ua = req.headers.get('user-agent') || ''
   if (!ua || BOT_RE.test(ua)) return NextResponse.json({ ok: true, counted: false })
 
@@ -104,7 +102,7 @@ export async function POST(req: Request) {
   try {
     // La misma conexión y navegador cuentan una sola vez cada 30 minutos.
     const who = createHash('sha256').update(`${clientHash(req)}|${ua}`).digest('hex').slice(0, 32)
-    const first = await redis(['SET', skey(site, SEEN_KEY(who)), '1', 'EX', String(SEEN_TTL), 'NX'])
+    const first = await redis(['SET', SEEN_KEY(who), '1', 'EX', String(SEEN_TTL), 'NX'])
     if (first !== 'OK') return NextResponse.json({ ok: true, counted: false })
 
     const { province, city } = whereFrom(req.headers)
@@ -119,22 +117,22 @@ export async function POST(req: Request) {
       ...(ref ? { ref } : {}),
     }
 
-    await redis(['HINCRBY', skey(site, DAY_KEY(day)), province, '1'])
-    await redis(['EXPIRE', skey(site, DAY_KEY(day)), String(COUNTER_TTL)])
+    await redis(['HINCRBY', DAY_KEY(day), province, '1'])
+    await redis(['EXPIRE', DAY_KEY(day), String(COUNTER_TTL)])
     if (ref) {
-      await redis(['HINCRBY', skey(site, REF_KEY(day)), ref, '1'])
-      await redis(['EXPIRE', skey(site, REF_KEY(day)), String(COUNTER_TTL)])
+      await redis(['HINCRBY', REF_KEY(day), ref, '1'])
+      await redis(['EXPIRE', REF_KEY(day), String(COUNTER_TTL)])
     }
-    await redis(['LPUSH', skey(site, LIST_KEY(day)), JSON.stringify(visit)])
-    await redis(['LTRIM', skey(site, LIST_KEY(day)), '0', String(MAX_LIST_PER_DAY - 1)])
-    await redis(['EXPIRE', skey(site, LIST_KEY(day)), String(LIST_TTL)])
+    await redis(['LPUSH', LIST_KEY(day), JSON.stringify(visit)])
+    await redis(['LTRIM', LIST_KEY(day), '0', String(MAX_LIST_PER_DAY - 1)])
+    await redis(['EXPIRE', LIST_KEY(day), String(LIST_TTL)])
     // Contador por hora (hora de Madrid), para ver a qué hora llegan las visitas. Si fallara, la visita ya está contada.
     try {
-      await redis(['HINCRBY', skey(site, HOUR_WEB_KEY(day)), hh(hour), '1'])
-      await redis(['EXPIRE', skey(site, HOUR_WEB_KEY(day)), String(HOURLY_TTL)])
+      await redis(['HINCRBY', HOUR_WEB_KEY(day), hh(hour), '1'])
+      await redis(['EXPIRE', HOUR_WEB_KEY(day), String(HOURLY_TTL)])
       if (ref) {
-        await redis(['HINCRBY', skey(site, HOUR_REF_KEY(day)), refField(ref, hour), '1'])
-        await redis(['EXPIRE', skey(site, HOUR_REF_KEY(day)), String(HOURLY_TTL)])
+        await redis(['HINCRBY', HOUR_REF_KEY(day), refField(ref, hour), '1'])
+        await redis(['EXPIRE', HOUR_REF_KEY(day), String(HOURLY_TTL)])
       }
     } catch {
       // Se ignora a propósito.
@@ -149,14 +147,13 @@ export async function POST(req: Request) {
 // por «ref» (las visitas que traen los carteles). Los contadores se guardan como mucho ~13 meses, así que se
 // borran todos los días de ese periodo. No toca las aperturas de los enlaces (eso se reinicia en «Carteles y enlaces»).
 export async function DELETE(req: Request) {
-  const site = siteOfRequest(req)
   const denied = await requireAdmin(req)
   if (denied) return denied
   try {
     const keys: string[] = []
     for (let i = 0; i < Math.ceil(COUNTER_TTL / 86400) + 3; i++) {
       const d = madridDay(i)
-      keys.push(skey(site, DAY_KEY(d)), skey(site, LIST_KEY(d)), skey(site, REF_KEY(d)), skey(site, HOUR_WEB_KEY(d)), skey(site, HOUR_REF_KEY(d)))
+      keys.push(DAY_KEY(d), LIST_KEY(d), REF_KEY(d), HOUR_WEB_KEY(d), HOUR_REF_KEY(d))
     }
     let removed = 0
     for (let i = 0; i < keys.length; i += 150) {
@@ -169,7 +166,6 @@ export async function DELETE(req: Request) {
 }
 
 export async function GET(req: Request) {
-  const site = siteOfRequest(req)
   const denied = await requireAdmin(req)
   if (denied) return denied
 
@@ -179,8 +175,8 @@ export async function GET(req: Request) {
   try {
     const dates = Array.from({ length: days }, (_, i) => madridDay(i))
     const [hashes, refHashes] = await Promise.all([
-      Promise.all(dates.map((d) => redis(['HGETALL', skey(site, DAY_KEY(d))]))),
-      Promise.all(dates.map((d) => redis(['HGETALL', skey(site, REF_KEY(d))]))),
+      Promise.all(dates.map((d) => redis(['HGETALL', DAY_KEY(d)]))),
+      Promise.all(dates.map((d) => redis(['HGETALL', REF_KEY(d)]))),
     ])
 
     // Visitas por «ref» (carteles, tarjetas, QR...) sumadas en todo el periodo.
@@ -212,7 +208,7 @@ export async function GET(req: Request) {
     })
 
     // Últimas visitas: se miran los 3 últimos días, que es donde están las más recientes.
-    const lists = await Promise.all(dates.slice(0, 3).map((d) => redis(['LRANGE', skey(site, LIST_KEY(d)), '0', '99'])))
+    const lists = await Promise.all(dates.slice(0, 3).map((d) => redis(['LRANGE', LIST_KEY(d), '0', '99'])))
     const recent: Visit[] = lists
       .flatMap((l: unknown) => (Array.isArray(l) ? l : []))
       .map((raw: unknown) => {

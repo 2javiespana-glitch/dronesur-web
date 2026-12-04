@@ -6,7 +6,6 @@ import { isAllowedEmbed } from '@/lib/media-url'
 import { warmVideoVariants } from '@/lib/video-warmup'
 import { scheduleCloudinaryRelease } from '@/lib/cloudinary-cleanup'
 import { SHOWCASE_CATEGORY, SHOWCASE_LIMITS, SHOWCASE_MAX_ITEMS, SHOWCASE_VIDEO_WIDTH } from '@/lib/showcase'
-import { siteOfRequest, skey, type SiteId } from '@/lib/site-scope'
 
 // Esta ruta guarda y lee la lista de fotos y vídeos (con su categoría, y opcionalmente
 // su álbum) en una base de datos Upstash Redis, para que TODOS los visitantes vean lo
@@ -29,9 +28,9 @@ const KEY = 'dronesur:media'
 
 // Las categorías de servicio se crean/ocultan desde el admin, así que comprobamos
 // contra la lista real guardada en la base de datos (ver lib/categories-db.ts).
-async function isAllowedCategory(category: string, site: SiteId): Promise<boolean> {
+async function isAllowedCategory(category: string): Promise<boolean> {
   if (category === 'hero' || category === SHOWCASE_CATEGORY) return true
-  const slugs = await categorySlugs(site)
+  const slugs = await categorySlugs()
   if (slugs.includes(category)) return true
   if (category.startsWith('cover-') && slugs.includes(category.replace('cover-', ''))) return true
   return false
@@ -51,10 +50,9 @@ type MediaItem = {
   captionEn?: string // lo mismo en inglés
 }
 
-export async function GET(req: Request) {
-  const site = siteOfRequest(req)
+export async function GET() {
   try {
-    const items = await readJSON<MediaItem[]>(skey(site, KEY), [])
+    const items = await readJSON<MediaItem[]>(KEY, [])
     return NextResponse.json(items, { headers: { 'Cache-Control': 'no-store' } })
   } catch {
     // Si la base de datos aún no está conectada, la web no se rompe: simplemente no hay medios.
@@ -63,7 +61,6 @@ export async function GET(req: Request) {
 }
 
 export async function POST(req: Request) {
-  const site = siteOfRequest(req)
   const denied = await requireAdmin(req)
   if (denied) return denied
 
@@ -106,10 +103,10 @@ export async function POST(req: Request) {
     const touchesCaption = body.caption !== undefined || body.captionEn !== undefined
     const linkSlug = typeof body.linkSlug === 'string' ? body.linkSlug.trim() : ''
     try {
-      if (touchesLink && linkSlug && !(await isAllowedCategory(linkSlug, site))) {
+      if (touchesLink && linkSlug && !(await isAllowedCategory(linkSlug))) {
         return fail('Categoría no válida', 400)
       }
-      const updated = await updateJSON<MediaItem[]>(skey(site, KEY), [], (items) =>
+      const updated = await updateJSON<MediaItem[]>(KEY, [], (items) =>
         items.map((m) => {
           if (m.id !== id) return m
           const next: MediaItem = { ...m }
@@ -146,7 +143,7 @@ export async function POST(req: Request) {
     if (!id || !type) return fail('Petición no válida', 400)
     try {
       let problem = ''
-      const updated = await updateJSON<MediaItem[]>(skey(site, KEY), [], (items) =>
+      const updated = await updateJSON<MediaItem[]>(KEY, [], (items) =>
         items.map((m) => {
           if (m.id !== id) return m
           if (m.type !== 'image' && m.type !== 'panorama') {
@@ -174,7 +171,7 @@ export async function POST(req: Request) {
     const ids = Array.isArray(body.ids) ? body.ids.filter((x): x is string => typeof x === 'string') : []
     if (!category || ids.length === 0 || ids.length > 500) return fail('Orden no válido', 400)
     try {
-      const updated = await updateJSON<MediaItem[]>(skey(site, KEY), [], (items) => {
+      const updated = await updateJSON<MediaItem[]>(KEY, [], (items) => {
         const inCategory = items.filter((m) => m.category === category)
         const byId = new Map(inCategory.map((m) => [m.id, m]))
         const wanted = ids.filter((id, i) => byId.has(id) && ids.indexOf(id) === i).map((id) => byId.get(id) as MediaItem)
@@ -196,7 +193,7 @@ export async function POST(req: Request) {
       return fail('La URL debe empezar por https://', 400)
     }
     try {
-      if (!item.category || !(await isAllowedCategory(item.category, site))) {
+      if (!item.category || !(await isAllowedCategory(item.category))) {
         return fail('Categoría no válida', 400)
       }
       const ALLOWED_TYPES = ['image', 'video', 'panorama', 'model3d', 'embed'] as const
@@ -217,7 +214,7 @@ export async function POST(req: Request) {
         ...(item.albumId ? { albumId: String(item.albumId) } : {}),
       }
       let full = false
-      const updated = await updateJSON<MediaItem[]>(skey(site, KEY), [], (items) => {
+      const updated = await updateJSON<MediaItem[]>(KEY, [], (items) => {
         if (newItem.category === SHOWCASE_CATEGORY && items.filter((m) => m.category === SHOWCASE_CATEGORY).length >= SHOWCASE_MAX_ITEMS) {
           full = true
           return items
@@ -246,13 +243,12 @@ export async function POST(req: Request) {
 }
 
 export async function DELETE(req: Request) {
-  const site = siteOfRequest(req)
   const denied = await requireAdmin(req)
   if (denied) return denied
   try {
     const { id } = await req.json()
     let removedUrl = ''
-    const updated = await updateJSON<MediaItem[]>(skey(site, KEY), [], (items) => {
+    const updated = await updateJSON<MediaItem[]>(KEY, [], (items) => {
       removedUrl = items.find((m) => m.id === id)?.url ?? ''
       return items.filter((m) => m.id !== id)
     })
