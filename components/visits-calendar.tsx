@@ -4,7 +4,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { dayLabel } from '@/components/hourly-stats'
 
 // Calendario de visitas por DÍA (sin hora) para ver cómo varían a lo largo de 30 días, 90 días o todo el historial.
-// Cada mes es un calendario grande con la semana empezando en lunes, y los meses van de dos en dos por fila. Los datos
+// Cada mes es un calendario grande con la semana empezando en lunes, y los meses van de dos en dos por fila, del más antiguo al más reciente. Los datos
 // salen de /api/daily, que solo responde con la contraseña de admin. Cómo se guardan: lib/daily-stats.ts.
 
 export type CalendarRange = '30' | '90' | 'all'
@@ -193,7 +193,7 @@ export function VisitsCalendar({
           </div>
 
           <div className="mt-5 grid grid-cols-1 gap-x-8 gap-y-8 md:grid-cols-2">
-            {[...view.months].reverse().map((m) => (
+            {view.months.map((m) => (
               <div key={m.key} className="min-w-0">
                 <div className="flex items-baseline justify-between gap-2">
                   <h4 className="text-base font-semibold">{m.label}</h4>
