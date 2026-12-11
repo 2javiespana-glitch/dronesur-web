@@ -3,6 +3,7 @@ import { createHash } from 'crypto'
 import { redis, clientHash } from '@/lib/kv'
 import { fail, serverError, requireAdmin } from '@/lib/api'
 import { HOURLY_TTL, HOUR_REF_KEY, HOUR_WEB_KEY, hh, madridDayHour, refField } from '@/lib/hourly-stats'
+import { DAILY_KEY, DAILY_READY_KEY, VISITS_DAY_KEY } from '@/lib/daily-stats'
 
 // Recuento de visitas por provincia, sin formulario.
 // - POST  cualquier visitante que haya aceptado las cookies de estadísticas (lo llama components/visit-tracker.tsx)
@@ -10,14 +11,16 @@ import { HOURLY_TTL, HOUR_REF_KEY, HOUR_WEB_KEY, hh, madridDayHour, refField } f
 //
 // Qué se guarda (nunca la IP):
 //   · un contador por día y provincia, y otro por día y hora (se conservan ~13 meses, sin ningún dato individual)
+//   · el total de cada día, sin caducidad, para el historial largo del admin (lib/daily-stats.ts)
 //   · un registro por visita: hora, provincia, ciudad aproximada, tipo de dispositivo, web de
 //     procedencia y página de entrada (se borra solo a los 30 días)
 //   · una huella cifrada de la conexión durante 30 minutos, solo para no contar dos veces la misma visita
-// - DELETE  solo admin: reinicia el recuento de la web (pone a 0 provincias, últimas visitas y visitas por cartel)
+// - DELETE  solo admin: reinicia el recuento de la web (pone a 0 provincias, últimas visitas, visitas por cartel,
+//           horas y el historial por días)
 
 export const dynamic = 'force-dynamic'
 
-const DAY_KEY = (d: string) => `dronesur:visits:day:${d}`
+const DAY_KEY = VISITS_DAY_KEY
 const LIST_KEY = (d: string) => `dronesur:visits:list:${d}`
 const REF_KEY = (d: string) => `dronesur:visits:ref:${d}` // contador por día y por «ref» (cartel, tarjeta, QR...)
 const SEEN_KEY = (h: string) => `dronesur:visits:seen:${h}`
@@ -119,6 +122,12 @@ export async function POST(req: Request) {
 
     await redis(['HINCRBY', DAY_KEY(day), province, '1'])
     await redis(['EXPIRE', DAY_KEY(day), String(COUNTER_TTL)])
+    // Total del día para el historial largo (no caduca). Si fallara, la visita ya está contada por provincia.
+    try {
+      await redis(['HINCRBY', DAILY_KEY, day, '1'])
+    } catch {
+      // Se ignora a propósito.
+    }
     if (ref) {
       await redis(['HINCRBY', REF_KEY(day), ref, '1'])
       await redis(['EXPIRE', REF_KEY(day), String(COUNTER_TTL)])
@@ -143,14 +152,14 @@ export async function POST(req: Request) {
   }
 }
 
-// Reinicia el recuento de la web: borra los contadores por provincia, la lista de últimas visitas y los contadores
-// por «ref» (las visitas que traen los carteles). Los contadores se guardan como mucho ~13 meses, así que se
+// Reinicia el recuento de la web: borra los contadores por provincia, la lista de últimas visitas, los contadores
+// por «ref» (las visitas que traen los carteles), los de por hora y el historial por días. Los contadores se guardan como mucho ~13 meses, así que se
 // borran todos los días de ese periodo. No toca las aperturas de los enlaces (eso se reinicia en «Carteles y enlaces»).
 export async function DELETE(req: Request) {
   const denied = await requireAdmin(req)
   if (denied) return denied
   try {
-    const keys: string[] = []
+    const keys: string[] = [DAILY_KEY, DAILY_READY_KEY]
     for (let i = 0; i < Math.ceil(COUNTER_TTL / 86400) + 3; i++) {
       const d = madridDay(i)
       keys.push(DAY_KEY(d), LIST_KEY(d), REF_KEY(d), HOUR_WEB_KEY(d), HOUR_REF_KEY(d))
