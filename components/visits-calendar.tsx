@@ -4,8 +4,8 @@ import { useEffect, useMemo, useState } from 'react'
 import { dayLabel } from '@/components/hourly-stats'
 
 // Calendario de visitas por DÍA (sin hora) para ver cómo varían a lo largo de 30 días, 90 días o todo el historial.
-// Cada mes es un calendario con la semana empezando en lunes. Los datos salen de /api/daily, que solo responde con
-// la contraseña de admin. Cómo se guardan: lib/daily-stats.ts.
+// Cada mes es un calendario grande con la semana empezando en lunes, y los meses van uno debajo de otro. Los datos
+// salen de /api/daily, que solo responde con la contraseña de admin. Cómo se guardan: lib/daily-stats.ts.
 
 export type CalendarRange = '30' | '90' | 'all'
 
@@ -16,10 +16,31 @@ type Month = { key: string; label: string; short: string; total: number; weeks: 
 const WEEKDAYS = ['L', 'M', 'X', 'J', 'V', 'S', 'D']
 const DAY_MS = 24 * 60 * 60 * 1000
 
+// Escala de color de las casillas con visitas: 1 visita = amarillo, el día con más visitas = rojo, pasando por naranja.
+const SCALE: [number, number, number][] = [
+  [250, 204, 21], // amarillo
+  [249, 115, 22], // naranja
+  [220, 38, 38], // rojo
+]
+const SCALE_CSS = `linear-gradient(to right, ${SCALE.map((c) => `rgb(${c[0]} ${c[1]} ${c[2]})`).join(', ')})`
+
+function scaleColor(n: number, max: number): { bg: string; fg: string } {
+  const t = max <= 1 ? 0 : Math.min(1, Math.max(0, (n - 1) / (max - 1)))
+  const pos = t * (SCALE.length - 1)
+  const i = Math.min(SCALE.length - 2, Math.floor(pos))
+  const f = pos - i
+  const from = SCALE[i]
+  const to = SCALE[i + 1]
+  const rgb = from.map((c, k) => Math.round(c + (to[k] - c) * f))
+  // Texto oscuro sobre amarillo y naranja, blanco sobre el rojo.
+  return { bg: `rgb(${rgb[0]} ${rgb[1]} ${rgb[2]})`, fg: t > 0.65 ? '#ffffff' : '#1c1917' }
+}
+
 // Las fechas «AAAA-MM-DD» se tratan como fecha pura (a mediodía UTC), sin zona horaria, para que nunca se corran un día.
 const toTime = (date: string) => new Date(`${date}T12:00:00Z`).getTime()
 const toDate = (time: number) => new Date(time).toISOString().slice(0, 10)
 const mondayFirst = (date: string) => (new Date(toTime(date)).getUTCDay() + 6) % 7
+const capitalize = (text: string) => text.charAt(0).toUpperCase() + text.slice(1)
 
 function monthName(key: string, options: Intl.DateTimeFormatOptions) {
   return new Intl.DateTimeFormat('es-ES', { ...options, timeZone: 'UTC' }).format(new Date(`${key}-01T12:00:00Z`))
@@ -40,7 +61,7 @@ function buildMonths(from: string, to: string, counts: Record<string, number>): 
     const weeks = Array.from({ length: flat.length / 7 }, (_, w) => flat.slice(w * 7, w * 7 + 7))
     return {
       key,
-      label: monthName(key, { month: 'long', year: 'numeric' }),
+      label: capitalize(monthName(key, { month: 'long', year: 'numeric' })),
       short: monthName(key, { month: 'short', year: '2-digit' }),
       total: cells.reduce((s, c) => s + c.n, 0),
       weeks,
@@ -154,19 +175,33 @@ export function VisitsCalendar({
             </>
           )}
 
-          <div className="mt-5 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
+          <div className="mt-4 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
+            <span className="inline-flex items-center gap-1.5">
+              <span className="inline-block h-3.5 w-3.5 rounded-sm border border-neutral-300 bg-white" />
+              Sin visitas
+            </span>
+            <span className="inline-flex items-center gap-1.5">
+              Pocas
+              <span className="inline-block h-3.5 w-28 rounded-sm" style={{ background: SCALE_CSS }} />
+              Muchas
+            </span>
+          </div>
+
+          <div className="mt-5 space-y-8">
             {[...view.months].reverse().map((m) => (
-              <div key={m.key}>
+              <div key={m.key} className="max-w-3xl">
                 <div className="flex items-baseline justify-between gap-2">
-                  <h4 className="text-sm font-semibold capitalize">{m.label}</h4>
-                  <span className="text-xs tabular-nums text-muted-foreground">{m.total}</span>
+                  <h4 className="text-base font-semibold">{m.label}</h4>
+                  <span className="text-sm tabular-nums text-muted-foreground">
+                    {m.total} {m.total === 1 ? 'visita' : 'visitas'}
+                  </span>
                 </div>
-                <table className="mt-1 w-full table-fixed border-separate border-spacing-[2px] text-[10px] tabular-nums">
+                <table className="mt-2 w-full table-fixed border-separate border-spacing-[4px] tabular-nums">
                   <caption className="sr-only">{m.label}: número de visitas por día</caption>
                   <thead>
                     <tr>
                       {WEEKDAYS.map((w) => (
-                        <th key={w} scope="col" className="text-center font-normal text-muted-foreground">
+                        <th key={w} scope="col" className="pb-1 text-center text-xs font-medium text-muted-foreground">
                           {w}
                         </th>
                       ))}
@@ -175,28 +210,25 @@ export function VisitsCalendar({
                   <tbody>
                     {m.weeks.map((week, i) => (
                       <tr key={i}>
-                        {week.map((cell, j) =>
-                          cell ? (
+                        {week.map((cell, j) => {
+                          if (!cell) return <td key={j} className="h-12 sm:h-16" />
+                          const color = cell.n > 0 ? scaleColor(cell.n, view.max) : null
+                          return (
                             <td
                               key={j}
                               title={`${dayLabel(cell.date)} · ${cell.n} ${cell.n === 1 ? 'visita' : 'visitas'}`}
-                              className="relative h-9 rounded-sm text-center text-xs font-semibold"
-                              style={{
-                                backgroundColor:
-                                  cell.n > 0
-                                    ? `color-mix(in srgb, var(--gold) ${Math.round(20 + (cell.n / view.max) * 80)}%, transparent)`
-                                    : 'var(--muted)',
-                              }}
+                              className={`relative h-12 rounded-md text-center align-middle text-base font-bold sm:h-16 sm:text-xl ${
+                                color ? '' : 'border border-neutral-300'
+                              }`}
+                              style={{ backgroundColor: color ? color.bg : '#ffffff', color: color ? color.fg : '#52525b' }}
                             >
-                              <span className="absolute left-1 top-0.5 text-[8px] font-normal leading-none opacity-60">
+                              <span className="absolute left-1.5 top-1 text-[11px] font-medium leading-none opacity-70">
                                 {cell.day}
                               </span>
                               {cell.n > 0 ? cell.n : ''}
                             </td>
-                          ) : (
-                            <td key={j} className="h-9" />
-                          ),
-                        )}
+                          )
+                        })}
                       </tr>
                     ))}
                   </tbody>
@@ -205,8 +237,9 @@ export function VisitsCalendar({
             ))}
           </div>
 
-          <p className="mt-4 text-xs text-muted-foreground">
-            Cada casilla es un día (hora de Madrid); el número pequeño es el día del mes y cuanto más oscura, más visitas.
+          <p className="mt-6 text-xs text-muted-foreground">
+            Cada casilla es un día (hora de Madrid); el número pequeño es el día del mes. En blanco, sin visitas; de
+            amarillo a rojo, cuantas más visitas.
             {range === 'all' &&
               ' El historial guarda solo el total de cada día, sin la hora y sin caducidad, hasta que reinicies el recuento.'}
           </p>
