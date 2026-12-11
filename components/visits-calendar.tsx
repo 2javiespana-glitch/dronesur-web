@@ -4,13 +4,13 @@ import { useEffect, useMemo, useState } from 'react'
 import { dayLabel } from '@/components/hourly-stats'
 
 // Calendario de visitas por DÍA (sin hora) para ver cómo varían a lo largo de 30 días, 90 días o todo el historial.
-// Cada mes es un calendario grande con la semana empezando en lunes, y los meses van uno debajo de otro. Los datos
+// Cada mes es un calendario grande con la semana empezando en lunes, y los meses van de dos en dos por fila. Los datos
 // salen de /api/daily, que solo responde con la contraseña de admin. Cómo se guardan: lib/daily-stats.ts.
 
 export type CalendarRange = '30' | '90' | 'all'
 
 type Response = { range: CalendarRange; from: string; to: string; total: number; counts: Record<string, number> }
-type Cell = { date: string; day: number; n: number }
+type Cell = { date: string; day: number; n: number; inRange: boolean }
 type Month = { key: string; label: string; short: string; total: number; weeks: (Cell | null)[][] }
 
 const WEEKDAYS = ['L', 'M', 'X', 'J', 'V', 'S', 'D']
@@ -47,26 +47,31 @@ function monthName(key: string, options: Intl.DateTimeFormatOptions) {
 }
 
 function buildMonths(from: string, to: string, counts: Record<string, number>): Month[] {
-  const byMonth = new Map<string, Cell[]>()
-  for (let t = toTime(from); t <= toTime(to); t += DAY_MS) {
-    const date = toDate(t)
-    const key = date.slice(0, 7)
-    const cells = byMonth.get(key) ?? []
-    cells.push({ date, day: Number(date.slice(8, 10)), n: counts[date] ?? 0 })
-    byMonth.set(key, cells)
-  }
-  return [...byMonth.entries()].map(([key, cells]) => {
+  // Cada mes se muestra ENTERO (del 1 al último día), aunque el rango empiece o acabe a mitad de mes.
+  // Los días fuera del rango (antes del inicio o futuros) salen atenuados y sin número de visitas.
+  const months: Month[] = []
+  const first = new Date(`${from.slice(0, 7)}-01T12:00:00Z`)
+  const last = new Date(`${to.slice(0, 7)}-01T12:00:00Z`)
+  for (let d = new Date(first); d <= last; d = new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + 1, 1, 12))) {
+    const key = d.toISOString().slice(0, 7)
+    const daysInMonth = new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + 1, 0, 12)).getUTCDate()
+    const cells: Cell[] = Array.from({ length: daysInMonth }, (_, i) => {
+      const date = `${key}-${String(i + 1).padStart(2, '0')}`
+      const inRange = date >= from && date <= to
+      return { date, day: i + 1, n: inRange ? (counts[date] ?? 0) : 0, inRange }
+    })
     const flat: (Cell | null)[] = [...Array.from({ length: mondayFirst(cells[0].date) }, () => null), ...cells]
     while (flat.length % 7 !== 0) flat.push(null)
     const weeks = Array.from({ length: flat.length / 7 }, (_, w) => flat.slice(w * 7, w * 7 + 7))
-    return {
+    months.push({
       key,
       label: capitalize(monthName(key, { month: 'long', year: 'numeric' })),
       short: monthName(key, { month: 'short', year: '2-digit' }),
-      total: cells.reduce((s, c) => s + c.n, 0),
+      total: cells.reduce((sum, c) => sum + c.n, 0),
       weeks,
-    }
-  })
+    })
+  }
+  return months
 }
 
 const TITLES: Record<CalendarRange, string> = {
@@ -187,9 +192,9 @@ export function VisitsCalendar({
             </span>
           </div>
 
-          <div className="mt-5 space-y-8">
+          <div className="mt-5 grid grid-cols-1 gap-x-8 gap-y-8 md:grid-cols-2">
             {[...view.months].reverse().map((m) => (
-              <div key={m.key} className="max-w-3xl">
+              <div key={m.key} className="min-w-0">
                 <div className="flex items-baseline justify-between gap-2">
                   <h4 className="text-base font-semibold">{m.label}</h4>
                   <span className="text-sm tabular-nums text-muted-foreground">
@@ -211,13 +216,25 @@ export function VisitsCalendar({
                     {m.weeks.map((week, i) => (
                       <tr key={i}>
                         {week.map((cell, j) => {
-                          if (!cell) return <td key={j} className="h-12 sm:h-16" />
+                          if (!cell) return <td key={j} className="h-10 sm:h-12" />
                           const color = cell.n > 0 ? scaleColor(cell.n, view.max) : null
+                          if (!cell.inRange)
+                            return (
+                              <td
+                                key={j}
+                                title={`${dayLabel(cell.date)} · fuera del periodo`}
+                                className="relative h-10 rounded-md border border-dashed border-neutral-500/40 sm:h-12"
+                              >
+                                <span className="absolute left-1.5 top-1 text-[11px] font-medium leading-none text-muted-foreground opacity-50">
+                                  {cell.day}
+                                </span>
+                              </td>
+                            )
                           return (
                             <td
                               key={j}
                               title={`${dayLabel(cell.date)} · ${cell.n} ${cell.n === 1 ? 'visita' : 'visitas'}`}
-                              className={`relative h-12 rounded-md text-center align-middle text-base font-bold sm:h-16 sm:text-xl ${
+                              className={`relative h-10 rounded-md text-center align-middle text-base font-bold sm:h-12 sm:text-lg ${
                                 color ? '' : 'border border-neutral-300'
                               }`}
                               style={{ backgroundColor: color ? color.bg : '#ffffff', color: color ? color.fg : '#52525b' }}
@@ -238,7 +255,7 @@ export function VisitsCalendar({
           </div>
 
           <p className="mt-6 text-xs text-muted-foreground">
-            Cada casilla es un día (hora de Madrid); el número pequeño es el día del mes. En blanco, sin visitas; de
+            Cada casilla es un día (hora de Madrid); el número pequeño es el día del mes. En blanco, sin visitas; con borde discontinuo, días fuera del periodo; de
             amarillo a rojo, cuantas más visitas.
             {range === 'all' &&
               ' El historial guarda solo el total de cada día, sin la hora y sin caducidad, hasta que reinicies el recuento.'}
