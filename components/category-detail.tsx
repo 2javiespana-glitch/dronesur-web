@@ -2,7 +2,7 @@
 
 /* eslint-disable @next/next/no-img-element */
 
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import Link from 'next/link'
 import {
   ArrowLeft,
@@ -20,7 +20,7 @@ import { WhatsAppIcon } from '@/components/icons'
 import { DEFAULT_INCLUDE_KEYS, type Category } from '@/lib/content'
 import type { MediaItem } from '@/lib/media-admin'
 import { useLocalePath } from '@/components/use-locale-path'
-import { albumVideoUrl, thumbUrl } from '@/lib/media-url'
+import { albumVideoUrl, photoUrl, thumbUrl, videoPosterUrl, videoThumbUrl } from '@/lib/media-url'
 import { PanoramaViewer } from '@/components/panorama-viewer'
 import { Model3DViewer } from '@/components/model-3d-viewer'
 import { EmbedViewer } from '@/components/embed-viewer'
@@ -31,17 +31,11 @@ type GalleryItem = { id: string; url: string; type: GalleryKind; alt?: string; a
 type Album = { id: string; category: string; title: string; createdAt: number }
 type Folder = { id: string; title: string; items: GalleryItem[] }
 
-// Cloudinary puede generar una foto de portada de cualquier vídeo cambiando la extensión a .jpg
-function videoThumb(url: string) {
-  if (!url.includes('res.cloudinary.com')) return null
-  return url.replace(/\.[a-z0-9]+(\?.*)?$/i, '.jpg')
-}
-
 // Imagen pequeña para representar cada elemento (null = no hay, se muestra un icono).
 function previewOf(item: GalleryItem): string | null {
-  if (item.type === 'video') return videoThumb(item.url)
+  if (item.type === 'video') return videoThumbUrl(item.url)
   if (item.type === 'panorama') return thumbUrl(item.url)
-  if (item.type === 'image') return item.url
+  if (item.type === 'image') return thumbUrl(item.url)
   return null
 }
 
@@ -76,6 +70,46 @@ function buildGallery(allMedia: MediaItem[], allAlbums: Album[], slug: string) {
   }
 }
 
+// Vídeo de un álbum. Se pide la copia Full HD que prepara Cloudinary; si en STALL_MS no ha empezado a llegar
+// (Cloudinary aún la está preparando y la petición se queda esperando sin dar error), o si da error, se cambia
+// al archivo original, que Cloudinary sirve al momento. Sin esto el vídeo se quedaba cargando más de un minuto.
+const STALL_MS = 6000
+
+function AlbumVideo({ url }: { url: string }) {
+  const transformed = albumVideoUrl(url)
+  const canFallback = transformed !== url
+  const [useOriginal, setUseOriginal] = useState(false)
+  const started = useRef(false)
+
+  useEffect(() => {
+    if (useOriginal || !canFallback) return
+    const timer = setTimeout(() => {
+      if (!started.current) setUseOriginal(true)
+    }, STALL_MS)
+    return () => clearTimeout(timer)
+  }, [useOriginal, canFallback])
+
+  return (
+    <video
+      src={useOriginal ? url : transformed}
+      poster={videoPosterUrl(url, 1280)}
+      onLoadedData={() => {
+        started.current = true
+      }}
+      onError={() => {
+        if (!useOriginal && canFallback) setUseOriginal(true)
+      }}
+      className="h-full w-full object-contain"
+      controls
+      autoPlay
+      muted
+      loop
+      playsInline
+      preload="auto"
+    />
+  )
+}
+
 // initialMedia / initialAlbums llegan ya desde el servidor: así las fotos (y su descripción) están en el
 // HTML que lee Google, en vez de aparecer solo después de cargar la página.
 export function CategoryDetail({
@@ -97,8 +131,6 @@ export function CategoryDetail({
   )
   const { custom, looseItems, albums, mediaByAlbum } = gallery
   const [selectedFolderId, setSelectedFolderId] = useState<string | null>(null)
-  // Vídeos para los que la copia en máxima calidad no se pudo preparar: se usa el archivo original.
-  const [originalVideo, setOriginalVideo] = useState<Record<string, boolean>>({})
 
   // La descripción de una foto en el idioma de la página (la del otro idioma si falta).
   const altOf = (item: GalleryItem) => (lang === 'en' ? item.altEn || item.alt || '' : item.alt || '')
@@ -217,23 +249,7 @@ export function CategoryDetail({
             <>
               <div className="relative aspect-[4/3] overflow-hidden rounded-2xl border border-border bg-black">
                 {current.type === 'video' ? (
-                  <video
-                    key={current.id}
-                    src={originalVideo[current.id] ? current.url : albumVideoUrl(current.url)}
-                    onError={() => {
-                      // Si falla la copia en máxima calidad, se prueba con el archivo original (una sola vez).
-                      if (!originalVideo[current.id] && albumVideoUrl(current.url) !== current.url) {
-                        setOriginalVideo((o) => ({ ...o, [current.id]: true }))
-                      }
-                    }}
-                    className="h-full w-full object-contain"
-                    controls
-                    autoPlay
-                    muted
-                    loop
-                    playsInline
-                    preload="auto"
-                  />
+                  <AlbumVideo key={current.id} url={current.url} />
                 ) : current.type === 'panorama' ? (
                   <div key={current.id} className="absolute inset-0">
                     <PanoramaViewer url={current.url} />
@@ -249,7 +265,7 @@ export function CategoryDetail({
                 ) : (
                   <img
                     key={current.id}
-                    src={current.url || '/placeholder.svg'}
+                    src={photoUrl(current.url) || '/placeholder.svg'}
                     alt={altOf(current) || `${tl(category.title)} ${index + 1}`}
                     className="h-full w-full object-cover"
                   />

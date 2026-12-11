@@ -11,6 +11,7 @@ import { checkFile } from '@/lib/media-admin'
 import { optimizeImage } from '@/lib/site-content'
 import { videoPosterUrl } from '@/lib/media-url'
 import { useUploadTarget } from '@/components/cloudinary-target'
+import { DropZone, UploadBar } from '@/components/drop-zone'
 import { AutoSaveStatus, flushAllAutosaves, useAutoSave } from '@/lib/use-autosave'
 
 // Panel del admin: «Carteles y enlaces».
@@ -232,7 +233,7 @@ export function LinksPanel({ password }: { password: string }) {
     setDraft((d) => (d ? { ...d, [key]: { ...d[key], [lang]: value } } : d))
 
   // Sube fotos y vídeos al carrusel de la página de aviso (a Cloudinary, con el salto automático entre cuentas).
-  const addMedia = async (files: FileList | null) => {
+  const addMedia = async (files: FileList | File[] | null) => {
     if (!files || files.length === 0 || !draft) return
     setMediaError('')
     let count = draft.media.length
@@ -512,7 +513,16 @@ export function LinksPanel({ password }: { password: string }) {
                   Salen después de las fotos propias de este cartel (máximo {MAX_LINK_TOTAL} en total). Se guardan solas.
                 </p>
               </div>
-              <div className="md:col-span-2">
+              <DropZone
+                accept="image/*,video/*"
+                multiple
+                what="una foto o un vídeo"
+                disabled={!!uploading || draft.media.length >= MAX_LINK_MEDIA}
+                onFiles={(files) => void addMedia(files)}
+                onReject={setMediaError}
+                label="Suelta las fotos o vídeos aquí"
+                className="rounded-xl md:col-span-2"
+              >
                 <label className="mb-1.5 block text-sm font-medium">
                   Fotos y vídeos propios de este cartel <span className="font-normal text-muted-foreground">(opcional)</span>
                 </label>
@@ -574,14 +584,19 @@ export function LinksPanel({ password }: { password: string }) {
                   </ul>
                 )}
                 <label
-                  className={`inline-flex cursor-pointer items-center gap-2 ${secondaryButton} ${
+                  className={`flex cursor-pointer flex-col items-center justify-center gap-1 rounded-xl border-2 border-dashed border-border px-4 py-5 text-center text-sm font-semibold transition hover:border-[var(--gold)] hover:text-gold ${
                     uploading || draft.media.length >= MAX_LINK_MEDIA ? 'pointer-events-none opacity-60' : ''
                   }`}
                 >
-                  {uploading ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Plus className="h-3.5 w-3.5" />}
+                  {uploading ? <Loader2 className="h-5 w-5 animate-spin" /> : <Plus className="h-5 w-5" />}
                   {uploading
-                    ? `Subiendo ${uploading.percent}%${target && !target.ask ? ` · Cloudinary ${target.number}` : ''}`
-                    : 'Añadir fotos o vídeos'}
+                    ? `Subiendo ${uploading.name} · ${uploading.percent}%${target && !target.ask ? ` · Cloudinary ${target.number}` : ''}`
+                    : 'Arrastra aquí fotos o vídeos, o pulsa para elegirlos'}
+                  {uploading && (
+                    <span className="mt-1 w-full max-w-xs">
+                      <UploadBar percent={uploading.percent} />
+                    </span>
+                  )}
                   <input
                     type="file"
                     accept="image/*,video/*"
@@ -598,7 +613,7 @@ export function LinksPanel({ password }: { password: string }) {
                   solos (los vídeos van sin sonido). Se guardan solas.
                 </p>
                 {mediaError && <p className="mt-2 text-sm text-destructive">{mediaError}</p>}
-              </div>
+              </DropZone>
 
               <p className="text-xs text-muted-foreground md:col-span-2">
                 Si dejas el inglés vacío, esa versión mostrará el texto en español. Escribe solo ofertas que puedas

@@ -37,3 +37,18 @@ export async function warmVideoVariants(url: string, widths: (number | undefined
     }),
   )
 }
+
+// Igual que warmVideoVariants, pero para direcciones ya preparadas (por ejemplo, la copia Full HD de las carpetas).
+export async function warmUrls(urls: string[]): Promise<void> {
+  await Promise.allSettled(
+    urls.map(async (u) => {
+      try {
+        if (new URL(u).hostname !== 'res.cloudinary.com') return
+        const res = await fetch(u, { headers: { Range: 'bytes=0-0' }, cache: 'no-store', signal: AbortSignal.timeout(55_000) })
+        await res.body?.cancel()
+      } catch {
+        // se ignora a propósito
+      }
+    }),
+  )
+}

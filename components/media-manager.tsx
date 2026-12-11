@@ -17,6 +17,7 @@ import {
   Pencil,
   Play,
   Plus,
+  UploadCloud,
   X,
 } from 'lucide-react'
 import {
@@ -28,6 +29,7 @@ import {
 } from '@/lib/content'
 import { accountNumber, getUploadPreference, uploadToCloudinaryDetailed } from '@/lib/cloudinary'
 import { UploadAccountPicker, chooseVideoAccounts } from '@/components/upload-account-picker'
+import { DropZone, UploadBar, useFileDrop } from '@/components/drop-zone'
 import { CloudinaryAccounts, CloudinaryTarget, UploadAccountSwitch, useUploadTarget } from '@/components/cloudinary-target'
 import { MOBILE_VIDEO_WIDTH, isAllowedEmbed, playableVideoUrl } from '@/lib/media-url'
 import { detectFile, detectLink } from '@/lib/media-detect'
@@ -494,36 +496,15 @@ function AddTile({
   onLinks?: (urls: string[]) => void // enlaces soltados en lugar de archivos
   hint?: string // texto pequeño bajo «Añadir»
 }) {
-  const [dragOver, setDragOver] = useState(false)
   const target = useUploadTarget()
   const busy = upload?.key === uploadKey
   const otherBusy = !!upload && !busy
+  // Sin `accept`: el tipo de cada archivo lo comprueba luego runUpload, con mensajes claros.
+  const { dragOver, bind } = useFileDrop({ onFiles, onLinks, multiple: true, disabled: !!upload })
 
   return (
     <label
-      onDragOver={(e) => {
-        e.preventDefault()
-        setDragOver(true)
-      }}
-      onDragLeave={() => setDragOver(false)}
-      onDrop={(e) => {
-        e.preventDefault()
-        setDragOver(false)
-        if (upload) return
-        const files = Array.from(e.dataTransfer.files ?? [])
-        if (files.length > 0) {
-          onFiles(files)
-          return
-        }
-        // Sin archivos: puede ser un enlace arrastrado desde otra pestaña.
-        if (onLinks) {
-          const urls = (e.dataTransfer.getData('text/uri-list') || e.dataTransfer.getData('text/plain'))
-            .split(/\r?\n/)
-            .map((line) => line.trim())
-            .filter((line) => line && !line.startsWith('#'))
-          if (urls.length > 0) onLinks(urls)
-        }
-      }}
+      {...bind}
       className={`flex aspect-[4/3] cursor-pointer flex-col items-center justify-center gap-1.5 rounded-xl border-2 border-dashed text-center transition ${
         dragOver ? 'border-[var(--gold)] bg-[var(--gold)]/10' : 'border-border hover:border-[var(--gold)] hover:text-gold'
       } ${otherBusy ? 'pointer-events-none opacity-50' : ''}`}
@@ -546,11 +527,20 @@ function AddTile({
           <span className="text-xs text-muted-foreground">
             {upload?.percent}%{target && !target.ask ? ` · Cloudinary ${target.number}` : ''}
           </span>
+          <span className="w-2/3">
+            <UploadBar percent={upload?.percent ?? 0} />
+          </span>
+        </>
+      ) : dragOver ? (
+        <>
+          <UploadCloud className="h-7 w-7 text-[var(--gold)]" />
+          <span className="text-sm font-semibold">Suelta para subir</span>
         </>
       ) : (
         <>
           <Plus className="h-7 w-7" />
           <span className="text-sm font-semibold">Añadir</span>
+          <span className="text-[11px] text-muted-foreground">o arrastra archivos aquí</span>
           {hint && <span className="px-2 text-[11px] leading-tight text-muted-foreground">{hint}</span>}
         </>
       )}
@@ -563,11 +553,14 @@ function Section({
   subtitle,
   actions,
   children,
+  drop,
 }: {
   title: string
   subtitle?: string
   actions?: React.ReactNode
   children: React.ReactNode
+  // Si se pasa, se puede soltar archivos (o enlaces) en cualquier punto de la sección, no solo en «Añadir».
+  drop?: { onFiles: (files: File[]) => void; onLinks?: (urls: string[]) => void; disabled?: boolean }
 }) {
   return (
     <div className="mt-6">
@@ -579,7 +572,20 @@ function Section({
         </div>
         <div className="flex flex-wrap items-center gap-2">{actions}</div>
       </div>
-      <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">{children}</div>
+      {drop ? (
+        <DropZone
+          multiple
+          disabled={drop.disabled}
+          onFiles={drop.onFiles}
+          onLinks={drop.onLinks}
+          label="Suelta aquí para añadir"
+          className="-m-2 rounded-2xl p-2"
+        >
+          <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">{children}</div>
+        </DropZone>
+      ) : (
+        <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">{children}</div>
+      )}
     </div>
   )
 }
@@ -830,7 +836,17 @@ function SpecialDialog({
       <p className="mt-3 text-xs text-muted-foreground">{SPECIAL_HELP[kind]}</p>
 
       {isFile ? (
-        <div className="mt-5">
+        <DropZone
+          accept={kind === 'model3d' ? '.glb,model/gltf-binary' : 'image/*'}
+          what={kind === 'model3d' ? 'un modelo .glb' : 'una foto'}
+          onFiles={(files) => {
+            onFile(kind as UploadKind, files[0])
+            onClose()
+          }}
+          onReject={setError}
+          label={kind === 'model3d' ? 'Suelta el modelo .glb aquí' : 'Suelta la foto 360° aquí'}
+          className="mt-5 rounded-xl"
+        >
           <input
             ref={fileRef}
             type="file"
@@ -844,10 +860,16 @@ function SpecialDialog({
               onClose()
             }}
           />
-          <button type="button" onClick={() => fileRef.current?.click()} className={primaryButton}>
-            {kind === 'panorama' ? 'Elegir la foto 360°' : 'Elegir el modelo .glb'}
+          <button
+            type="button"
+            onClick={() => fileRef.current?.click()}
+            className="flex w-full flex-col items-center justify-center gap-1.5 rounded-xl border-2 border-dashed border-border px-4 py-8 text-center text-sm font-semibold transition hover:border-[var(--gold)] hover:text-gold"
+          >
+            <UploadCloud className="h-7 w-7" />
+            {kind === 'panorama' ? 'Arrastra aquí la foto 360°' : 'Arrastra aquí el modelo .glb'}
+            <span className="text-xs font-normal text-muted-foreground">o pulsa para elegir el archivo</span>
           </button>
-        </div>
+        </DropZone>
       ) : (
         <form
           className="mt-5 space-y-3"
@@ -1477,6 +1499,7 @@ export function MediaManager({
           title={isShowcase ? 'Fotos y vídeos del carrusel' : 'Vídeos del carrusel'}
           subtitle={isShowcase ? `${items.length} / ${SHOWCASE_MAX_ITEMS}` : `${items.length}`}
           actions={<UploadAccountSwitch />}
+          drop={{ onFiles: (files) => void runUpload(files, target), disabled: !!upload }}
         >
           {items.map((item, index) => (
             <div
@@ -1650,14 +1673,34 @@ export function MediaManager({
         )}
 
         {/* Portada de la tarjeta */}
-        <div className="mt-6 flex flex-wrap items-center gap-4 rounded-2xl border border-border bg-card p-4">
-          <div className="h-24 w-36 shrink-0 overflow-hidden rounded-lg border border-border">
+        <DropZone
+          accept="image/*"
+          what="una foto"
+          disabled={!!upload}
+          onFiles={(files) => void changeCover(slug, files[0])}
+          onReject={addError}
+          label="Suelta la foto para cambiar la portada"
+          className="mt-6 flex flex-wrap items-center gap-4 rounded-2xl border border-border bg-card p-4"
+        >
+          <button
+            type="button"
+            onClick={() => coverInputRef.current?.click()}
+            disabled={!!upload}
+            aria-label="Cambiar portada"
+            className="relative h-24 w-36 shrink-0 overflow-hidden rounded-lg border border-border transition hover:border-[var(--gold)]"
+          >
             <Thumb src={cover ? thumbnailOf(cover) : openCategory.image || null} kind="image" alt="Portada" />
-          </div>
+            {upload?.key === `cover-${slug}` && (
+              <span className="absolute inset-x-2 bottom-2">
+                <UploadBar percent={upload.percent} />
+              </span>
+            )}
+          </button>
           <div className="min-w-0 flex-1">
             <p className="text-sm font-bold">Portada de la tarjeta</p>
             <p className="text-xs text-muted-foreground">
-              La foto que se ve en la portada de la web para esta categoría.
+              La foto que se ve en la portada de la web para esta categoría. Arrastra una foto aquí o pulsa
+              «Cambiar portada».
             </p>
           </div>
           <input
@@ -1679,12 +1722,17 @@ export function MediaManager({
           >
             {upload?.key === `cover-${slug}` ? `Subiendo... ${upload.percent}%` : 'Cambiar portada'}
           </button>
-        </div>
+        </DropZone>
 
         {/* Fotos y vídeos sueltos de la categoría */}
         <Section
           title="General"
           subtitle={`${loose.length} · sin álbum`}
+          drop={{
+            onFiles: (files) => void runUpload(files, generalTarget),
+            onLinks: (urls) => void runLinks(urls, generalTarget),
+            disabled: !!upload,
+          }}
           actions={
             <>
               <UploadAccountSwitch />
@@ -1724,6 +1772,11 @@ export function MediaManager({
               key={album.id}
               title={album.title}
               subtitle={`${albumItems.length} · álbum`}
+              drop={{
+                onFiles: (files) => void runUpload(files, target),
+                onLinks: (urls) => void runLinks(urls, target),
+                disabled: !!upload,
+              }}
               actions={
                 <>
                   <UploadAccountSwitch />

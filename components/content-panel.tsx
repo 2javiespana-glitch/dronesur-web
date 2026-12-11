@@ -1,8 +1,10 @@
 'use client'
 
 import { useEffect, useRef, useState } from 'react'
+import { UploadCloud } from 'lucide-react'
 import { T } from '@/lib/content'
 import { uploadToCloudinary } from '@/lib/cloudinary'
+import { DropZone, UploadBar } from '@/components/drop-zone'
 import { CITIES } from '@/lib/cities'
 import { AutoSaveStatus, useAutoSave } from '@/lib/use-autosave'
 import {
@@ -75,6 +77,8 @@ function Status({ message }: { message: Message }) {
 }
 
 // Foto con vista previa: subir, cambiar o quitar. Solo cambia el borrador; se guarda solo.
+// Se puede arrastrar una foto sobre todo el bloque, pulsar el recuadro de la foto o usar los botones.
+// Mientras sube, se ve ya la foto nueva con su barra de progreso.
 function ImageField({
   label,
   value,
@@ -89,9 +93,19 @@ function ImageField({
   const inputRef = useRef<HTMLInputElement>(null)
   const [progress, setProgress] = useState<number | null>(null)
   const [error, setError] = useState('')
+  const [preview, setPreview] = useState<string | null>(null) // la foto elegida, mientras se sube
+
+  // Libera la vista previa local cuando cambia o al salir.
+  useEffect(() => {
+    return () => {
+      if (preview) URL.revokeObjectURL(preview)
+    }
+  }, [preview])
+
+  const uploading = progress !== null
 
   const pick = async (file: File | undefined) => {
-    if (!file) return
+    if (!file || uploading) return
     setError('')
     if (!file.type.startsWith('image/')) {
       setError(`"${file.name}" no es una foto. Sube un JPG, PNG o WebP.`)
@@ -101,6 +115,7 @@ function ImageField({
       setError(`"${file.name}" pesa más de 10 MB. Comprímela y vuelve a intentarlo.`)
       return
     }
+    setPreview(URL.createObjectURL(file))
     setProgress(0)
     try {
       onChange(await uploadToCloudinary(file, 'image', setProgress))
@@ -108,35 +123,50 @@ function ImageField({
       setError(e instanceof Error ? e.message : 'No se pudo subir la foto.')
     } finally {
       setProgress(null)
+      setPreview(null)
       if (inputRef.current) inputRef.current.value = ''
     }
   }
 
+  const shown = preview ?? (value ? optimizeImage(value, 400) : null)
+  const box = shape === 'round' ? 'h-24 w-24 rounded-full' : 'h-24 w-36 rounded-lg'
+
   return (
-    <div>
+    <DropZone
+      accept="image/*"
+      what="una foto"
+      disabled={uploading}
+      onFiles={(files) => void pick(files[0])}
+      onReject={setError}
+      label="Suelta la foto aquí"
+      className="rounded-xl"
+    >
       <p className="mb-1.5 text-sm font-medium">{label}</p>
       <div className="flex flex-wrap items-center gap-4">
-        {value ? (
-          // eslint-disable-next-line @next/next/no-img-element
-          <img
-            src={optimizeImage(value, 400)}
-            alt=""
-            className={
-              shape === 'round'
-                ? 'h-24 w-24 rounded-full border border-border object-cover'
-                : 'h-24 w-36 rounded-lg border border-border object-cover'
-            }
-          />
-        ) : (
-          <div
-            className={
-              (shape === 'round' ? 'h-24 w-24 rounded-full' : 'h-24 w-36 rounded-lg') +
-              ' flex items-center justify-center border border-dashed border-border text-xs text-muted-foreground'
-            }
-          >
-            Sin foto
-          </div>
-        )}
+        <button
+          type="button"
+          onClick={() => inputRef.current?.click()}
+          disabled={uploading}
+          aria-label={value ? 'Cambiar foto' : 'Subir foto'}
+          className={`relative shrink-0 overflow-hidden border transition ${box} ${
+            shown ? 'border-border hover:border-[var(--gold)]' : 'border-dashed border-border hover:border-[var(--gold)]'
+          }`}
+        >
+          {shown ? (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img src={shown} alt="" className="h-full w-full object-cover" />
+          ) : (
+            <span className="flex h-full w-full flex-col items-center justify-center gap-1 px-2 text-center text-xs text-muted-foreground">
+              <UploadCloud className="h-5 w-5" />
+              Sin foto
+            </span>
+          )}
+          {uploading && (
+            <span className="absolute inset-x-2 bottom-2">
+              <UploadBar percent={progress ?? 0} />
+            </span>
+          )}
+        </button>
         <div className="flex flex-col gap-2">
           <input
             ref={inputRef}
@@ -145,23 +175,19 @@ function ImageField({
             onChange={(e) => void pick(e.target.files?.[0])}
             className="hidden"
           />
-          <button
-            type="button"
-            onClick={() => inputRef.current?.click()}
-            disabled={progress !== null}
-            className={secondaryButton}
-          >
-            {progress !== null ? `Subiendo... ${progress}%` : value ? 'Cambiar foto' : 'Subir foto'}
+          <button type="button" onClick={() => inputRef.current?.click()} disabled={uploading} className={secondaryButton}>
+            {uploading ? `Subiendo... ${progress}%` : value ? 'Cambiar foto' : 'Subir foto'}
           </button>
-          {value && progress === null && (
+          {value && !uploading && (
             <button type="button" onClick={() => onChange('')} className={secondaryButton}>
               Quitar foto
             </button>
           )}
+          <p className="text-xs text-muted-foreground">O arrastra una foto aquí.</p>
         </div>
       </div>
       {error && <p className="mt-2 text-sm text-destructive">{error}</p>}
-    </div>
+    </DropZone>
   )
 }
 
@@ -219,6 +245,15 @@ function MusicBlock({
       title="Música del carrusel"
       description="Suena de fondo en la portada cuando el visitante pulsa el botón del altavoz. Por defecto está en silencio: los navegadores no permiten arrancar música solos."
     >
+      <DropZone
+        accept="audio/*"
+        what="un archivo de audio"
+        disabled={progress !== null}
+        onFiles={(files) => void pick(files[0])}
+        onReject={(text) => setMessage({ ok: false, text })}
+        label="Suelta el MP3 aquí"
+        className="space-y-4 rounded-xl"
+      >
       {url ? (
         <audio controls src={url} className="w-full" preload="none" />
       ) : (
@@ -248,7 +283,10 @@ function MusicBlock({
             Quitar música
           </button>
         )}
+        <span className="text-xs text-muted-foreground">o arrastra aquí un MP3</span>
       </div>
+      {progress !== null && <UploadBar percent={progress} />}
+      </DropZone>
 
       <p className="text-xs text-muted-foreground">
         Usa música tuya o libre de derechos (por ejemplo, de la biblioteca de audio de YouTube Studio o

@@ -3,7 +3,8 @@ import { readJSON, updateJSON } from '@/lib/kv'
 import { categorySlugs } from '@/lib/categories-db'
 import { fail, serverError, requireAdmin } from '@/lib/api'
 import { isAllowedEmbed } from '@/lib/media-url'
-import { warmVideoVariants } from '@/lib/video-warmup'
+import { warmVideoVariants, warmUrls } from '@/lib/video-warmup'
+import { albumVideoUrl } from '@/lib/media-url'
 import { scheduleCloudinaryRelease } from '@/lib/cloudinary-cleanup'
 import { SHOWCASE_CATEGORY, SHOWCASE_LIMITS, SHOWCASE_MAX_ITEMS, SHOWCASE_VIDEO_WIDTH } from '@/lib/showcase'
 
@@ -231,6 +232,14 @@ export async function POST(req: Request) {
           after(() => warmVideoVariants(newItem.url, widths))
         } catch {
           // si no se puede programar, no pasa nada: la web funciona igual
+        }
+      }
+      // Vídeo nuevo de una categoría/álbum: se prepara ya su copia Full HD, para que la primera visita no espere.
+      if (newItem.type === 'video' && newItem.category !== 'hero' && newItem.category !== SHOWCASE_CATEGORY) {
+        try {
+          after(() => warmUrls([albumVideoUrl(newItem.url)]))
+        } catch {
+          // si no se puede programar, no pasa nada
         }
       }
       return NextResponse.json({ items: updated })

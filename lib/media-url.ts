@@ -36,17 +36,37 @@ export function videoPosterUrl(url: string, width = MOBILE_VIDEO_WIDTH): string 
   return `${m[1]}so_0,c_limit,w_${width},q_auto/${rest}`.replace(/\.[a-z0-9]+(\?.*)?$/i, '.jpg')
 }
 
-// Vídeos de las carpetas (álbumes) de cada categoría: CALIDAD MÁXIMA, sin reducir el tamaño.
-// Un vídeo en 4K se sirve en 4K y con la mejor calidad que ofrece Cloudinary (q_auto:best), aunque
-// tarde más en cargar. Sigue pidiendo la copia H.264 para que se vea también en Windows (ver arriba).
-// Si Cloudinary no puede preparar esa copia (por ejemplo, un vídeo muy pesado en el plan gratuito),
-// la página usa el archivo original: ver category-detail.tsx.
+// Ancho máximo de los vídeos de las carpetas (álbumes). 1920 = Full HD: se ve nítido en cualquier pantalla
+// y pesa 3-4 veces menos que un 4K servido tal cual. Sube a 2560 si quieres más detalle (tardará más).
+export const ALBUM_VIDEO_WIDTH = 1920
+
+// Vídeos de las carpetas (álbumes) de cada categoría: Full HD con buena calidad (q_auto:good).
+// Antes se servía el original sin reducir (q_auto:best, 4K), y Cloudinary tenía que recodificarlo entero la
+// primera vez que alguien lo pedía: por eso tardaba tanto. Sigue pidiendo la copia H.264 para que se vea
+// también en Windows (ver arriba). Si Cloudinary no puede preparar esa copia, la página usa el original
+// (ver category-detail.tsx).
 export function albumVideoUrl(url: string): string {
   if (!url.includes('res.cloudinary.com/') || !url.includes('/video/upload/')) return url
   if (/\/video\/upload\/[^/]*vc_/.test(url)) return url // ya trae su propia transformación
   return url
-    .replace('/video/upload/', '/video/upload/vc_h264,q_auto:best/')
+    .replace('/video/upload/', `/video/upload/vc_h264,c_limit,w_${ALBUM_VIDEO_WIDTH},q_auto:good/`)
     .replace(/\.[a-z0-9]+(\?.*)?$/i, '.mp4')
+}
+
+// Miniatura de un vídeo (primer fotograma reducido). Sin reducir, Cloudinary devuelve un JPG del tamaño del vídeo (4K).
+export function videoThumbUrl(url: string, width = 400): string | null {
+  const m = url.match(/^(.*\/video\/upload\/)(.+)$/)
+  if (!url.includes('res.cloudinary.com/') || !m) return null
+  const rest = m[2]
+  if (rest.includes('/') && !/^v\d+$/.test(rest.split('/')[0])) return null // ya trae su propia transformación
+  return `${m[1]}so_0,c_fill,w_${width},h_${Math.round((width * 9) / 16)},q_auto,f_auto/${rest}`.replace(/\.[a-z0-9]+(\?.*)?$/i, '.jpg')
+}
+
+// Foto normal reducida y optimizada (formato moderno automático: WebP/AVIF). Una foto de dron original pesa 5-20 MB.
+export function photoUrl(url: string, width = 1600): string {
+  if (!url.includes('res.cloudinary.com/') || !url.includes('/image/upload/')) return url
+  if (/\/image\/upload\/[a-z]+_/.test(url)) return url
+  return url.replace('/image/upload/', `/image/upload/c_limit,w_${width},q_auto,f_auto/`)
 }
 
 // ---------- Fotos 360° ----------
@@ -62,7 +82,7 @@ export function panoramaUrl(url: string): string {
 export function thumbUrl(url: string): string {
   if (!url.includes('res.cloudinary.com/') || !url.includes('/image/upload/')) return url
   if (/\/image\/upload\/[a-z]+_/.test(url)) return url
-  return url.replace('/image/upload/', '/image/upload/c_fill,w_400,h_225,q_auto/')
+  return url.replace('/image/upload/', '/image/upload/c_fill,w_400,h_225,q_auto,f_auto/')
 }
 
 // ---------- Enlaces incrustados ----------
