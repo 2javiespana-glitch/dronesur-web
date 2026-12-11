@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useState } from 'react'
 import { HourlyStats } from '@/components/hourly-stats'
+import { VisitsCalendar, type CalendarRange } from '@/components/visits-calendar'
 
 // Panel del admin: visitas a la web por provincia y últimas visitas.
 // Habla con /api/visits, que solo responde con la contraseña de admin.
@@ -22,6 +23,15 @@ const secondaryButton =
 
 const RANGES = [7, 30, 90]
 
+// Vistas de «Visitas a la web por hora»: la cuadrícula por horas (la de siempre) y calendarios por día.
+type View = 'hours' | CalendarRange
+const VIEWS: { id: View; label: string }[] = [
+  { id: 'hours', label: 'Por horas' },
+  { id: '30', label: '30 días' },
+  { id: '90', label: '90 días' },
+  { id: 'all', label: 'Historial' },
+]
+
 function formatTime(ts: number) {
   return new Intl.DateTimeFormat('es-ES', {
     dateStyle: 'short',
@@ -36,6 +46,7 @@ export function VisitsPanel({ password }: { password: string }) {
   const [error, setError] = useState('')
   const [loading, setLoading] = useState(true)
   const [tick, setTick] = useState(0) // sube al pulsar «Actualizar» o reiniciar, para que las horas se recarguen también
+  const [view, setView] = useState<View>('hours') // por defecto la cuadrícula por horas, para no saturar el panel
 
   const load = useCallback(async () => {
     setLoading(true)
@@ -62,7 +73,7 @@ export function VisitsPanel({ password }: { password: string }) {
   const reset = async () => {
     if (
       !window.confirm(
-        '¿Poner a 0 el recuento de visitas de la web?\n\nSe borran las visitas por provincia, las últimas visitas y las visitas que trajeron los carteles. No se puede deshacer.',
+        '¿Poner a 0 el recuento de visitas de la web?\n\nSe borran las visitas por provincia, las últimas visitas, las visitas que trajeron los carteles, las horas y TODO el historial por días. No se puede deshacer.',
       )
     )
       return
@@ -143,7 +154,27 @@ export function VisitsPanel({ password }: { password: string }) {
         </ul>
       </div>
 
-      <HourlyStats password={password} kind="web" days={days} reloadKey={tick} />
+      <div className="space-y-3">
+        <div className="flex flex-wrap items-center gap-2" role="group" aria-label="Vista de las visitas a la web">
+          <span className="mr-1 text-xs font-medium text-muted-foreground">Vista:</span>
+          {VIEWS.map((v) => (
+            <button
+              key={v.id}
+              type="button"
+              aria-pressed={view === v.id}
+              onClick={() => setView(v.id)}
+              className={view === v.id ? primaryButton : secondaryButton}
+            >
+              {v.label}
+            </button>
+          ))}
+        </div>
+        {view === 'hours' ? (
+          <HourlyStats password={password} kind="web" days={days} reloadKey={tick} />
+        ) : (
+          <VisitsCalendar password={password} range={view} reloadKey={tick} />
+        )}
+      </div>
 
       <div className="rounded-2xl border border-border bg-card p-5">
         <div className="flex items-baseline justify-between gap-2">
