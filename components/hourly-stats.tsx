@@ -19,7 +19,7 @@ const HEATMAP_DAYS = 14 // filas del mapa de calor (los días más recientes del
 const two = (n: number) => String(n).padStart(2, '0')
 
 // «2026-11-17» → «mar 17/11» (se interpreta como fecha pura, sin zona horaria).
-function dayLabel(date: string) {
+export function dayLabel(date: string) {
   return new Intl.DateTimeFormat('es-ES', { weekday: 'short', day: '2-digit', month: '2-digit', timeZone: 'UTC' }).format(
     new Date(`${date}T12:00:00Z`),
   )
