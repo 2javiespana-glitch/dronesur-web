@@ -36,11 +36,14 @@ export default function PoliticaPrivacidadPage() {
         items={[
           <>
             <strong>Solicitudes de presupuesto y contacto.</strong> Datos que nos facilites (por
-            ejemplo, nombre, correo, teléfono y descripción del trabajo), por el canal que elijas
-            (formulario, WhatsApp o correo). Si eliges «Te contactamos nosotros» en el formulario,
-            guardamos tus datos cuando pulsas «Enviar»; no guardamos nada mientras escribes ni si
-            cierras el formulario sin enviarlo. Finalidad: responder a tu solicitud y preparar
-            el presupuesto.
+            ejemplo, nombre, teléfono, correo, tu provincia o localidad, la hora que prefieres que te
+            contactemos, una fecha aproximada y la descripción del trabajo), por el canal que elijas
+            (formulario, WhatsApp o correo). Si eliges «Te contactamos nosotros» en el formulario, solo
+            son obligatorios el nombre, el teléfono y el lugar; el correo es opcional y lo usaremos
+            únicamente como respaldo si no conseguimos contactar contigo por teléfono. Guardamos tus
+            datos cuando pulsas «Enviar»; no guardamos nada mientras escribes ni si cierras el
+            formulario sin enviarlo. Finalidad: contactarte, responder a tu solicitud y preparar el
+            presupuesto. No usamos estos datos para publicidad.
           </>,
           <>
             <strong>Opiniones de clientes.</strong> Nombre, profesión o empresa (opcional),
@@ -49,17 +52,18 @@ export default function PoliticaPrivacidadPage() {
           </>,
           <>
             <strong>Estadísticas de visitas.</strong> Solo si las aceptas en el aviso de cookies:
-            datos de navegación agregados y anónimos, para entender cómo se usa la web y mejorarla.
-            Además, a partir de tu IP deducimos la provincia aproximada desde la que nos visitas (sin
-            guardar la IP) y guardamos un registro de la visita sin datos identificativos: día y hora,
-            provincia, ciudad aproximada, tipo de dispositivo, web de procedencia y página de entrada.
-            Para no contar dos veces la misma visita, guardamos una huella cifrada de tu conexión
-            durante 30 minutos.
+            datos de navegación agregados y sin identificarte, para entender cómo se usa la web y
+            mejorarla. Además, para saber desde qué zonas nos visitan y decidir dónde dar a conocer
+            nuestros servicios, a partir de tu conexión deducimos una zona aproximada (provincia y
+            ciudad), sin guardar tu dirección IP ni tu ubicación exacta, y guardamos un registro de la
+            visita sin datos que te identifiquen: día y hora, provincia, ciudad aproximada, tipo de
+            dispositivo, web de procedencia y página de entrada. Para no contar dos veces la misma
+            visita, guardamos una huella cifrada de tu conexión durante 30 minutos.
           </>,
           <>
             <strong>Recuento de aperturas de enlaces.</strong> Al abrir un enlace corto de la web (por
-            ejemplo, el de un cartel o un código QR) se suma una unidad a un contador anónimo por
-            enlace, día y hora. No se guarda tu IP ni ningún dato tuyo, ni se instala nada en tu
+            ejemplo, el de un cartel o un código QR) se suma una unidad a un contador sin datos
+            personales por enlace, día y hora. No se guarda tu IP ni ningún dato tuyo, ni se instala nada en tu
             dispositivo, por lo que no depende de las cookies. No cuenta robots.
           </>,
           <>
@@ -83,18 +87,23 @@ export default function PoliticaPrivacidadPage() {
 
       <H2>4. Cuánto tiempo conservamos tus datos</H2>
       <P>
-        Las solicitudes de presupuesto, durante el tiempo necesario para atenderlas y, si hay
-        contratación, durante los plazos legales aplicables. Las opiniones, mientras estén
-        publicadas o hasta que pidas su retirada. Después, los datos se bloquean durante los plazos
-        legales de prescripción y se eliminan. La huella cifrada de la IP que se usa para limitar
-        los envíos de opiniones se elimina automáticamente a las 24 horas.
+        Las solicitudes de presupuesto de «Te contactamos nosotros» se guardan 12 meses y después se
+        eliminan automáticamente; si llegamos a contratar, conservaremos los datos necesarios durante
+        los plazos legales aplicables. Las opiniones, mientras estén publicadas o hasta que pidas su
+        retirada. Después, los datos se bloquean durante los plazos legales de prescripción y se
+        eliminan. La huella cifrada de la IP que se usa para limitar los envíos de opiniones se
+        elimina automáticamente a las 24 horas.
         El registro de visitas se conserva 1 año y los recuentos por provincia, por hora y de aperturas
-        de enlaces, que no contienen ningún dato individual, hasta 13 meses.
+        de enlaces, que no contienen ningún dato individual, hasta 13 meses. El total de visitas de
+        cada día (una cifra, sin ningún dato personal) se guarda sin límite de tiempo para ver cómo
+        evoluciona la web.
       </P>
 
       <H2>5. Destinatarios y proveedores</H2>
       <P>
-        No vendemos tus datos. Para que la web funcione usamos proveedores que actúan como
+        No vendemos tus datos, no los usamos para enviarte publicidad y no los cedemos a terceros:
+        solo los usamos para darte el servicio que nos pides. Únicamente los conocen los proveedores
+        técnicos que necesitamos para que la web funcione, que actúan por nuestra cuenta como
         encargados del tratamiento:
       </P>
       <UL
@@ -102,10 +111,12 @@ export default function PoliticaPrivacidadPage() {
           <>Vercel Inc. — alojamiento de la web.</>,
           <>Google Ireland Ltd. — estadísticas de uso de la web (Google Analytics), solo si las aceptas en el aviso de cookies.</>,
           <>Upstash — base de datos (opiniones, solicitudes de presupuesto y contenidos de la web).</>,
-          <>Telegram — aviso interno al titular cuando llega una solicitud o una opinión nueva.</>,
           <>
-            Telegram — aviso interno al titular cuando se recibe una nueva opinión pendiente de
-            revisar (incluye el nombre, la profesión o empresa y el texto que hayas escrito).
+            Telegram — aviso interno al titular cuando llega una solicitud de contacto o una opinión
+            nueva pendiente de revisar. El aviso incluye lo que hayas escrito (por ejemplo, nombre,
+            teléfono y detalles, o el nombre, la profesión o empresa y el texto de la opinión) y, en
+            las solicitudes, como dato orientativo, una zona aproximada de tu conexión y el tipo de
+            dispositivo; nunca tu dirección IP.
           </>,
           <>Cloudinary — almacenamiento y entrega de fotos y vídeos.</>,
           <>jsDelivr y cdnjs (Cloudflare) — librerías de los visores de fotos 360° y modelos 3D.</>,
@@ -185,9 +196,13 @@ export default function PoliticaPrivacidadPage() {
         items={[
           <>
             <strong>Quote and contact requests.</strong> Data you give us (for example, name,
-            email, phone and a description of the job), through the channel you choose (form,
-            WhatsApp or email). If you choose “We contact you” in the form, we save your details when you
-            press “Send”; we save nothing while you type or if you close the form without sending it. Purpose: to reply to your request and prepare the quote.
+            phone, email, your province or town, the time you prefer to be contacted, an approximate
+            date and a description of the job), through the channel you choose (form, WhatsApp or
+            email). If you choose “We contact you” in the form, only your name, phone and location are
+            required; the email is optional and we will only use it as a backup if we cannot reach you
+            by phone. We save your details when you press “Send”; we save nothing while you type or if
+            you close the form without sending it. Purpose: to contact you, reply to your request and
+            prepare the quote. We do not use this data for advertising.
           </>,
           <>
             <strong>Customer reviews.</strong> Name, profession or company (optional), rating and
@@ -195,17 +210,18 @@ export default function PoliticaPrivacidadPage() {
           </>,
           <>
             <strong>Visit statistics.</strong> Only if you accept them in the cookie notice:
-            aggregated, anonymous browsing data, to understand how the website is used and improve
-            it. We also work out, from your IP, the approximate province you are visiting from
-            (without storing the IP) and keep a visit record with no identifying data: date and
-            time, province, approximate city, device type, referring website and landing page. To
-            avoid counting the same visit twice, we store an encrypted fingerprint of your
-            connection for 30 minutes.
+            aggregated browsing data that does not identify you, to understand how the website is
+            used and improve it. We also, to know which areas our visitors come from and decide where
+            to promote our services, work out an approximate area (province and city) from your
+            connection, without storing your IP address or your exact location, and keep a visit
+            record with no data that identifies you: date and time, province, approximate city,
+            device type, referring website and landing page. To avoid counting the same visit twice,
+            we store an encrypted fingerprint of your connection for 30 minutes.
           </>,
           <>
             <strong>Link opening count.</strong> When a short link on the website is opened (for
-            example, the one on a poster or a QR code), one unit is added to an anonymous counter per
-            link, day and hour. Your IP or any other data about you is not stored, and nothing is
+            example, the one on a poster or a QR code), one unit is added to a counter with no personal
+            data per link, day and hour. Your IP or any other data about you is not stored, and nothing is
             installed on your device, so it does not depend on cookies. Robots are not counted.
           </>,
           <>
@@ -228,28 +244,35 @@ export default function PoliticaPrivacidadPage() {
 
       <H2>4. How long we keep your data</H2>
       <P>
-        Quote requests, for as long as needed to handle them and, if you hire us, for the
-        applicable legal periods. Reviews, while they are published or until you ask for them to be
-        removed. After that, the data is blocked for the legal limitation periods and then deleted.
-        The encrypted IP fingerprint used to limit review submissions is automatically deleted after
-        24 hours. The visit record is kept for 1 year, and the counts per province, per hour and of
-        link openings, which contain no individual data, for up to 13 months.
+        Quote requests made through “We contact you” are kept for 12 months and then deleted
+        automatically; if we end up working together, we keep the data needed for the applicable
+        legal periods. Reviews, while they are published or until you ask for them to be removed.
+        After that, the data is blocked for the legal limitation periods and then deleted. The
+        encrypted IP fingerprint used to limit review submissions is automatically deleted after 24
+        hours. The visit record is kept for 1 year, and the counts per province, per hour and of
+        link openings, which contain no individual data, for up to 13 months. The total number of
+        visits per day (a single figure with no personal data) is kept without a time limit to see
+        how the website evolves.
       </P>
 
       <H2>5. Recipients and providers</H2>
       <P>
-        We do not sell your data. To make the website work we use providers that act as data
-        processors:
+        We do not sell your data, we do not use it to send you advertising and we do not hand it over
+        to third parties: we only use it to provide the service you ask us for. Only the technical
+        providers we need to make the website work get to know it, and they act on our behalf as
+        data processors:
       </P>
       <UL
         items={[
           <>Vercel Inc. — website hosting.</>,
           <>Google Ireland Ltd. — website usage statistics (Google Analytics), only if you accept them in the cookie notice.</>,
           <>Upstash — database (reviews, quote requests and website content).</>,
-          <>Telegram — internal notification to the owner when a new request or review arrives.</>,
           <>
-            Telegram — internal notice to the owner when a new review is pending approval (includes
-            the name, profession or company and the text you wrote).
+            Telegram — internal notification to the owner when a new contact request or a review
+            pending approval arrives. The notice includes what you wrote (for example, name, phone
+            and details, or the name, profession or company and the text of the review) and, for
+            requests, as an orientation, an approximate area of your connection and the device type;
+            never your IP address.
           </>,
           <>Cloudinary — storage and delivery of photos and videos.</>,
           <>jsDelivr and cdnjs (Cloudflare) — libraries for the 360° photo and 3D model viewers.</>,

@@ -19,6 +19,8 @@ import { useDialogFocus } from '@/lib/use-dialog-focus'
 import { LEGAL } from '@/lib/legal'
 import {
   FALLBACK_DISCOUNT_MESSAGE,
+  QUOTE_PROVINCES,
+  QUOTE_PROVINCE_OTHER,
   normalizeQuoteDiscount,
   type QuoteDiscount,
 } from '@/lib/quotes'
@@ -37,10 +39,16 @@ export function QuoteProvider({ children }: { children: React.ReactNode }) {
   const [service, setService] = useState('')
   const [location, setLocation] = useState('')
   const [details, setDetails] = useState('')
-  const [contact, setContact] = useState('') // teléfono o correo (solo en «Te contactamos nosotros»)
-  const [name, setName] = useState('') // nombre (opcional, solo en «Te contactamos nosotros»)
-  const [callWhen, setCallWhen] = useState<'asap' | 'morning' | 'afternoon' | 'exact'>('asap')
-  const [callExact, setCallExact] = useState('') // hora concreta (HH:MM)
+  // Campos de «Te contactamos nosotros». Obligatorios: nombre, teléfono y lugar. El resto es opcional.
+  const [name, setName] = useState('')
+  const [phone, setPhone] = useState('')
+  const [email, setEmail] = useState('') // opcional: solo de respaldo si el teléfono falla
+  const [contactVia, setContactVia] = useState<'call' | 'whatsapp'>('call')
+  const [callTime, setCallTime] = useState('') // hora que prefiere, escrita por él en texto libre
+  const [province, setProvince] = useState('') // '' | una provincia de la lista | QUOTE_PROVINCE_OTHER
+  const [otherPlace, setOtherPlace] = useState('') // si elige «Otro»: de dónde es
+  const [needBy, setNeedBy] = useState('') // fecha aproximada (AAAA-MM-DD)
+  const [extra, setExtra] = useState('') // «algo más que quieras añadir»
   // Qué ha elegido el cliente: 'choose' = las dos mitades; 'quote' = pide presupuesto (WhatsApp / correo);
   // 'callback' = te contactamos nosotros.
   const [mode, setMode] = useState<'choose' | 'quote' | 'callback'>('choose')
@@ -197,40 +205,57 @@ export function QuoteProvider({ children }: { children: React.ReactNode }) {
     setIsOpen(false)
   }
 
-  // Teléfono (9+ cifras) o correo con forma válida.
-  const contactOk = (() => {
-    const c = contact.trim()
-    if (/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(c)) return true
-    return /^\+?[\d\s().-]+$/.test(c) && c.replace(/\D/g, '').length >= 9
-  })()
+  const es = lang === 'es'
 
-  // La hora que se manda siempre va en español: el aviso lo lees tú.
-  const callTimeText =
-    callWhen === 'asap'
-      ? 'Cuanto antes'
-      : callWhen === 'morning'
-        ? 'Por la mañana'
-        : callWhen === 'afternoon'
-          ? 'Por la tarde'
-          : callExact
-            ? `A las ${callExact}`
-            : ''
+  const normPlace = (v: string) =>
+    v.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim()
+
+  // Pasa a «Te contactamos nosotros». Si ya había una localidad (por ejemplo, venías de la página de una ciudad),
+  // se preselecciona la provincia si está en la lista, o «Otro» con ese texto.
+  const goCallback = () => {
+    if (!province && location.trim()) {
+      const match = QUOTE_PROVINCES.find((p) => normPlace(p) === normPlace(location))
+      if (match) {
+        setProvince(match)
+      } else {
+        setProvince(QUOTE_PROVINCE_OTHER)
+        setOtherPlace(location.trim())
+      }
+    }
+    setMode('callback')
+  }
+
+  const EMAIL_OK = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/
+  const phoneOk = /^\+?[\d\s().-]+$/.test(phone.trim()) && phone.replace(/\D/g, '').length >= 9
+  const placeText = province === QUOTE_PROVINCE_OTHER ? otherPlace.trim() : province
 
   // «Te contactamos nosotros»: aquí SÍ se guarda, y solo al pulsar «Enviar». Te llega un aviso por Telegram.
   const sendCallback = async (e: React.FormEvent) => {
     e.preventDefault()
     if (sending) return
     setSendError('')
-    if (!contactOk) {
+    if (name.trim().length < 2) {
+      setSendError(es ? 'Escribe tu nombre.' : 'Please enter your name.')
+      return
+    }
+    if (!phoneOk) {
       setSendError(
-        lang === 'es'
-          ? 'Escribe un teléfono (9 cifras o más) o un correo válido para poder contactarte.'
-          : 'Please enter a valid phone number (9+ digits) or email so we can contact you.',
+        es
+          ? 'Escribe un teléfono válido (9 cifras o más) para poder contactarte.'
+          : 'Please enter a valid phone number (9+ digits) so we can contact you.',
       )
       return
     }
-    if (callWhen === 'exact' && !callExact) {
-      setSendError(lang === 'es' ? 'Elige la hora a la que prefieres que te llamemos.' : 'Choose the time you would like us to call.')
+    if (email.trim() && !EMAIL_OK.test(email.trim())) {
+      setSendError(es ? 'El correo no parece válido. Revísalo o déjalo en blanco.' : 'The email does not look valid. Check it or leave it blank.')
+      return
+    }
+    if (!province) {
+      setSendError(es ? 'Elige tu provincia.' : 'Please choose your province.')
+      return
+    }
+    if (province === QUOTE_PROVINCE_OTHER && otherPlace.trim().length < 2) {
+      setSendError(es ? 'Cuéntanos de dónde eres.' : 'Please tell us where you are from.')
       return
     }
     setSending(true)
@@ -242,11 +267,15 @@ export function QuoteProvider({ children }: { children: React.ReactNode }) {
           action: 'submit',
           quote: {
             service,
-            location,
+            location: placeText,
             details,
-            contact: contact.trim(),
+            extra: extra.trim(),
+            contact: phone.trim(),
+            email: email.trim(),
             name: name.trim(),
-            callTime: callTimeText,
+            contactVia,
+            callTime: callTime.trim(),
+            needBy,
             discount: discountOn,
             lang,
             channel: 'callback',
@@ -261,17 +290,22 @@ export function QuoteProvider({ children }: { children: React.ReactNode }) {
       trackLead('callback')
       setSent(true)
       // Ya está enviado: se borra lo escrito para que no quede en el formulario.
-      setContact('')
       setName('')
+      setPhone('')
+      setEmail('')
+      setContactVia('call')
+      setCallTime('')
+      setProvince('')
+      setOtherPlace('')
+      setNeedBy('')
+      setExtra('')
       setDetails('')
       setLocation('')
-      setCallWhen('asap')
-      setCallExact('')
     } catch (err) {
       const msg = err instanceof Error ? err.message : ''
       setSendError(
         msg ||
-          (lang === 'es'
+          (es
             ? 'No se ha podido enviar. Inténtalo de nuevo o escríbenos por WhatsApp.'
             : 'We could not send it. Please try again or message us on WhatsApp.'),
       )
@@ -280,7 +314,6 @@ export function QuoteProvider({ children }: { children: React.ReactNode }) {
     }
   }
 
-  const es = lang === 'es'
   // Si la opción «Te contactamos nosotros» está desactivada en el admin, solo queda «Pide tu presupuesto».
   const callbackAvailable = quotesEnabled !== false
   const view = callbackAvailable ? mode : 'quote'
@@ -288,24 +321,66 @@ export function QuoteProvider({ children }: { children: React.ReactNode }) {
   const inputCls =
     'w-full rounded-lg border border-input bg-background px-3 py-2.5 text-sm outline-none focus:border-[var(--gold)] focus:ring-1 focus:ring-[var(--gold)]'
 
-  // Campos que comparten las dos opciones: servicio, localidad y detalles.
+  const requiredMark = (
+    <span aria-hidden="true" className="text-gold">
+      {' '}
+      *
+    </span>
+  )
+
+  const serviceField = (idPrefix: string) => (
+    <div>
+      <label className="mb-1.5 block text-sm font-medium" htmlFor={`${idPrefix}-service`}>
+        {t('wa.service')}
+      </label>
+      <select id={`${idPrefix}-service`} value={service} onChange={(e) => setService(e.target.value)} className={inputCls}>
+        <option value="">{t('wa.selectPlaceholder')}</option>
+        {categories
+          .filter((c) => c.visible !== false)
+          .map((c) => (
+            <option key={c.slug} value={tl(c.title)}>
+              {tl(c.title)}
+            </option>
+          ))}
+      </select>
+    </div>
+  )
+
+  // Cuadro trampa: una persona no lo ve. Si un programa spam lo rellena, la solicitud se descarta.
+  const honeypot = (
+    <input
+      type="text"
+      name="website"
+      value={website}
+      onChange={(e) => setWebsite(e.target.value)}
+      tabIndex={-1}
+      autoComplete="off"
+      aria-hidden="true"
+      className="absolute -left-[9999px] h-0 w-0 opacity-0"
+    />
+  )
+
+  const discountField = offerEnabled && (
+    <label className="flex cursor-pointer items-start gap-3 rounded-lg border border-[var(--gold)]/40 bg-[var(--gold)]/10 p-3">
+      <input
+        type="checkbox"
+        checked={discount}
+        onChange={(e) => setDiscount(e.target.checked)}
+        className="mt-0.5 h-4 w-4 accent-[var(--gold)]"
+      />
+      <span className="min-w-0">
+        <span className="block text-sm font-medium text-foreground">{discountLabel}</span>
+        {finePrint && (
+          <span className="mt-1 block whitespace-pre-line text-xs font-normal text-muted-foreground">{finePrint}</span>
+        )}
+      </span>
+    </label>
+  )
+
+  // Campos de «Pide tu presupuesto» (WhatsApp / correo): servicio, localidad y detalles.
   const commonFields = (idPrefix: string, detailsLabel: string) => (
     <>
-      <div>
-        <label className="mb-1.5 block text-sm font-medium" htmlFor={`${idPrefix}-service`}>
-          {t('wa.service')}
-        </label>
-        <select id={`${idPrefix}-service`} value={service} onChange={(e) => setService(e.target.value)} className={inputCls}>
-          <option value="">{t('wa.selectPlaceholder')}</option>
-          {categories
-            .filter((c) => c.visible !== false)
-            .map((c) => (
-              <option key={c.slug} value={tl(c.title)}>
-                {tl(c.title)}
-              </option>
-            ))}
-        </select>
-      </div>
+      {serviceField(idPrefix)}
 
       <div>
         <label className="mb-1.5 block text-sm font-medium" htmlFor={`${idPrefix}-loc`}>
@@ -333,34 +408,8 @@ export function QuoteProvider({ children }: { children: React.ReactNode }) {
         />
       </div>
 
-      {/* Cuadro trampa: una persona no lo ve. Si un programa spam lo rellena, la solicitud se descarta. */}
-      <input
-        type="text"
-        name="website"
-        value={website}
-        onChange={(e) => setWebsite(e.target.value)}
-        tabIndex={-1}
-        autoComplete="off"
-        aria-hidden="true"
-        className="absolute -left-[9999px] h-0 w-0 opacity-0"
-      />
-
-      {offerEnabled && (
-        <label className="flex cursor-pointer items-start gap-3 rounded-lg border border-[var(--gold)]/40 bg-[var(--gold)]/10 p-3">
-          <input
-            type="checkbox"
-            checked={discount}
-            onChange={(e) => setDiscount(e.target.checked)}
-            className="mt-0.5 h-4 w-4 accent-[var(--gold)]"
-          />
-          <span className="min-w-0">
-            <span className="block text-sm font-medium text-foreground">{discountLabel}</span>
-            {finePrint && (
-              <span className="mt-1 block whitespace-pre-line text-xs font-normal text-muted-foreground">{finePrint}</span>
-            )}
-          </span>
-        </label>
-      )}
+      {honeypot}
+      {discountField}
     </>
   )
 
@@ -436,7 +485,7 @@ export function QuoteProvider({ children }: { children: React.ReactNode }) {
 
                   <button
                     type="button"
-                    onClick={() => setMode('callback')}
+                    onClick={goCallback}
                     className="group flex flex-col items-start gap-3 rounded-2xl border border-border bg-background p-5 text-left transition hover:border-[var(--gold)] hover:bg-[var(--gold)]/5"
                   >
                     <span className="flex items-center gap-2 text-gold">
@@ -445,8 +494,8 @@ export function QuoteProvider({ children }: { children: React.ReactNode }) {
                     <span className="text-base font-bold">{es ? 'Te contactamos nosotros' : 'We contact you'}</span>
                     <span className="text-sm text-muted-foreground">
                       {es
-                        ? 'Déjanos tu teléfono o correo y la hora que te va mejor, y te llamamos nosotros.'
-                        : 'Leave your phone or email and the best time, and we will get back to you.'}
+                        ? 'Déjanos tu nombre, tu teléfono y de dónde eres, y te llamamos o te escribimos nosotros.'
+                        : 'Leave your name, phone and where you are from, and we will call or message you.'}
                     </span>
                   </button>
                 </div>
@@ -505,15 +554,19 @@ export function QuoteProvider({ children }: { children: React.ReactNode }) {
                   </span>
                   <p className="mt-3 text-sm text-muted-foreground">
                     {es
-                      ? 'Déjanos tus datos y te llamamos con el presupuesto. No hace falta que hagas nada más.'
-                      : 'Leave your details and we will call you with your quote. Nothing else needed.'}
+                      ? 'Déjanos tus datos y te contactamos con tu presupuesto. No hace falta que hagas nada más.'
+                      : 'Leave your details and we will contact you with your quote. Nothing else needed.'}
+                  </p>
+                  <p className="mt-1 text-xs text-muted-foreground">
+                    {es ? 'Los campos con * son obligatorios.' : 'Fields marked * are required.'}
                   </p>
                 </div>
 
                 <form onSubmit={(e) => void sendCallback(e)} className="space-y-4" noValidate>
                   <div>
                     <label className="mb-1.5 block text-sm font-medium" htmlFor="c-name">
-                      {es ? 'Tu nombre (opcional)' : 'Your name (optional)'}
+                      {es ? 'Tu nombre' : 'Your name'}
+                      {requiredMark}
                     </label>
                     <input
                       id="c-name"
@@ -521,59 +574,180 @@ export function QuoteProvider({ children }: { children: React.ReactNode }) {
                       onChange={(e) => setName(e.target.value)}
                       maxLength={80}
                       autoComplete="name"
+                      required
+                      aria-required="true"
                       className={inputCls}
                     />
                   </div>
 
                   <div>
-                    <label className="mb-1.5 block text-sm font-medium" htmlFor="c-contact">
-                      {es ? 'Tu teléfono o correo' : 'Your phone or email'}
+                    <label className="mb-1.5 block text-sm font-medium" htmlFor="c-phone">
+                      {es ? 'Tu teléfono' : 'Your phone number'}
+                      {requiredMark}
                     </label>
                     <input
-                      id="c-contact"
-                      value={contact}
-                      onChange={(e) => setContact(e.target.value)}
-                      maxLength={120}
+                      id="c-phone"
+                      type="tel"
+                      value={phone}
+                      onChange={(e) => setPhone(e.target.value)}
+                      maxLength={30}
                       autoComplete="tel"
-                      inputMode="text"
+                      inputMode="tel"
                       required
+                      aria-required="true"
                       className={inputCls}
-                      placeholder={es ? '600 000 000 o tu@correo.com' : '600 000 000 or you@email.com'}
+                      placeholder="600 000 000"
                     />
+                  </div>
+
+                  <div>
+                    <label className="mb-1.5 block text-sm font-medium" htmlFor="c-email">
+                      {es ? 'Déjenos su correo (opcional)' : 'Leave us your email (optional)'}
+                    </label>
+                    <input
+                      id="c-email"
+                      type="email"
+                      value={email}
+                      onChange={(e) => setEmail(e.target.value)}
+                      maxLength={120}
+                      autoComplete="email"
+                      inputMode="email"
+                      className={inputCls}
+                      placeholder="tu@correo.com"
+                    />
+                    <p className="mt-1 text-xs text-muted-foreground">
+                      {es
+                        ? 'Solo lo usaremos como respaldo, por si no conseguimos contactar contigo por teléfono.'
+                        : 'We will only use it as a backup, in case we cannot reach you by phone.'}
+                    </p>
+                  </div>
+
+                  <div>
+                    <label className="mb-1.5 block text-sm font-medium" htmlFor="c-via">
+                      {es ? '¿Cómo prefieres que te contactemos?' : 'How would you like us to contact you?'}
+                    </label>
+                    <select
+                      id="c-via"
+                      value={contactVia}
+                      onChange={(e) => setContactVia(e.target.value === 'whatsapp' ? 'whatsapp' : 'call')}
+                      className={inputCls}
+                    >
+                      <option value="call">{es ? 'Con una llamada' : 'By phone call'}</option>
+                      <option value="whatsapp">{es ? 'Por WhatsApp' : 'By WhatsApp'}</option>
+                    </select>
                   </div>
 
                   <div>
                     <label className="mb-1.5 block text-sm font-medium" htmlFor="c-when">
-                      {es ? '¿Cuándo prefieres que te llamemos?' : 'When would you like us to call?'}
+                      {es ? '¿A qué hora prefieres que te contactemos? (opcional)' : 'What time suits you best? (optional)'}
+                    </label>
+                    <input
+                      id="c-when"
+                      value={callTime}
+                      onChange={(e) => setCallTime(e.target.value)}
+                      maxLength={120}
+                      className={inputCls}
+                      placeholder={es ? 'Ej.: por las tardes, a partir de las 18:00' : 'E.g.: in the afternoon, after 6 pm'}
+                    />
+                  </div>
+
+                  <div>
+                    <label className="mb-1.5 block text-sm font-medium" htmlFor="c-province">
+                      {es ? 'Provincia' : 'Province'}
+                      {requiredMark}
                     </label>
                     <select
-                      id="c-when"
-                      value={callWhen}
-                      onChange={(e) => setCallWhen(e.target.value as typeof callWhen)}
+                      id="c-province"
+                      value={province}
+                      onChange={(e) => setProvince(e.target.value)}
+                      required
+                      aria-required="true"
                       className={inputCls}
                     >
-                      <option value="asap">{es ? 'Cuanto antes' : 'As soon as possible'}</option>
-                      <option value="morning">{es ? 'Por la mañana' : 'In the morning'}</option>
-                      <option value="afternoon">{es ? 'Por la tarde' : 'In the afternoon'}</option>
-                      <option value="exact">{es ? 'A una hora concreta' : 'At a specific time'}</option>
+                      <option value="">{es ? 'Selecciona tu provincia' : 'Select your province'}</option>
+                      {QUOTE_PROVINCES.map((p) => (
+                        <option key={p} value={p}>
+                          {p}
+                        </option>
+                      ))}
+                      <option value={QUOTE_PROVINCE_OTHER}>{es ? 'Otro' : 'Other'}</option>
                     </select>
-                    {callWhen === 'exact' && (
+                    {province === QUOTE_PROVINCE_OTHER && (
                       <input
-                        type="time"
-                        value={callExact}
-                        onChange={(e) => setCallExact(e.target.value)}
-                        aria-label={es ? 'Hora de la llamada' : 'Call time'}
+                        value={otherPlace}
+                        onChange={(e) => setOtherPlace(e.target.value)}
+                        maxLength={120}
+                        aria-label={es ? 'De dónde eres' : 'Where you are from'}
                         className={`${inputCls} mt-2`}
+                        placeholder={es ? '¿De dónde eres? (localidad y provincia)' : 'Where are you from? (town and province)'}
                       />
                     )}
                   </div>
 
-                  {commonFields('c', es ? 'Más información de interés (opcional)' : 'Anything else we should know (optional)')}
+                  {serviceField('c')}
+
+                  <div>
+                    <label className="mb-1.5 block text-sm font-medium" htmlFor="c-det">
+                      {es ? 'Cuéntanos qué necesitas (opcional)' : 'Tell us what you need (optional)'}
+                    </label>
+                    <textarea
+                      id="c-det"
+                      value={details}
+                      onChange={(e) => setDetails(e.target.value)}
+                      rows={3}
+                      maxLength={1000}
+                      className={`${inputCls} resize-none`}
+                    />
+                  </div>
+
+                  <div>
+                    <label className="mb-1.5 block text-sm font-medium" htmlFor="c-need">
+                      {es ? '¿Para cuándo lo necesitas? (opcional)' : 'When do you need it? (optional)'}
+                    </label>
+                    <input
+                      id="c-need"
+                      type="date"
+                      value={needBy}
+                      onChange={(e) => setNeedBy(e.target.value)}
+                      min={new Date().toISOString().slice(0, 10)}
+                      className={inputCls}
+                    />
+                    <p className="mt-1 text-xs text-muted-foreground">
+                      {es ? 'Una fecha aproximada nos basta, no hace falta que sea exacta.' : 'An approximate date is enough; it does not need to be exact.'}
+                    </p>
+                  </div>
+
+                  <div>
+                    <label className="mb-1.5 block text-sm font-medium" htmlFor="c-extra">
+                      {es ? '¿Algo más que quieras añadir? (opcional)' : 'Anything else you would like to add? (optional)'}
+                    </label>
+                    <textarea
+                      id="c-extra"
+                      value={extra}
+                      onChange={(e) => setExtra(e.target.value)}
+                      rows={2}
+                      maxLength={1000}
+                      className={`${inputCls} resize-none`}
+                    />
+                  </div>
+
+                  {honeypot}
+                  {discountField}
 
                   <p className="text-xs text-muted-foreground">
-                    {es
-                      ? 'Solo guardamos estos datos cuando pulsas «Enviar», para poder contactarte. No guardamos nada mientras escribes. Más información en la '
-                      : 'We only save these details when you press “Send”, so we can contact you. We save nothing while you type. More information in the '}
+                    {es ? (
+                      <>
+                        Responsable: {LEGAL.titular} (Dronesur). Finalidad: contactarte para darte tu presupuesto. Solo
+                        guardamos estos datos cuando pulsas «Enviar» (nada mientras escribes), no los usamos para publicidad
+                        ni los cedemos a terceros. Puedes ejercer tus derechos y ver más información en la{' '}
+                      </>
+                    ) : (
+                      <>
+                        Controller: {LEGAL.titular} (Dronesur). Purpose: to contact you with your quote. We only save these
+                        details when you press “Send” (nothing while you type), we do not use them for advertising and we do
+                        not hand them over to third parties. You can exercise your rights and find more information in the{' '}
+                      </>
+                    )}
                     <LegalLink
                       href="/politica-de-privacidad"
                       onClick={() => setIsOpen(false)}

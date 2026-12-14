@@ -44,7 +44,7 @@ export const LEGAL = {
   // Se usa cuando ya cobres. Confírmalo con tu gestor: 'IVA incluido' o 'más IVA'.
   ivaPrecios: 'IVA incluido',
 
-  actualizado: 'octubre de 2026',
+  actualizado: 'diciembre de 2026',
 }
 
 export function hasPlaceholders() {

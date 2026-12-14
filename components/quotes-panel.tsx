@@ -19,19 +19,29 @@ const STATUS_LABEL: Record<QuoteStatus, string> = {
 
 type Filter = 'new' | 'all'
 
-// Un enlace útil para contestar a la persona: correo, o WhatsApp si dejó un teléfono.
-function contactLinks(contact: string): { label: string; href: string }[] {
+// Enlaces útiles para contestar a la persona: WhatsApp y llamada si dejó un teléfono, y correo si dejó uno
+// (en las solicitudes antiguas el «contacto» podía ser un correo).
+function contactLinks(contact: string, email?: string): { label: string; href: string }[] {
+  const links: { label: string; href: string }[] = []
   const value = contact.trim()
-  if (!value) return []
-  if (value.includes('@')) return [{ label: 'Escribir correo', href: `mailto:${value}` }]
-  const digits = value.replace(/[^\d]/g, '')
-  if (digits.length < 9) return []
-  // Un número español de 9 cifras sin prefijo se completa con el +34.
-  const full = value.startsWith('+') || digits.length > 9 ? digits : `34${digits}`
-  return [
-    { label: 'Abrir WhatsApp', href: `https://wa.me/${full}` },
-    { label: 'Llamar', href: `tel:+${full}` },
-  ]
+  if (value.includes('@')) {
+    links.push({ label: 'Escribir correo', href: `mailto:${value}` })
+  } else {
+    const digits = value.replace(/[^\d]/g, '')
+    if (digits.length >= 9) {
+      // Un número español de 9 cifras sin prefijo se completa con el +34.
+      const full = value.startsWith('+') || digits.length > 9 ? digits : `34${digits}`
+      links.push({ label: 'Abrir WhatsApp', href: `https://wa.me/${full}` }, { label: 'Llamar', href: `tel:+${full}` })
+    }
+  }
+  const backup = (email ?? '').trim()
+  if (backup) links.push({ label: 'Escribir al correo de respaldo', href: `mailto:${backup}` })
+  return links
+}
+
+// «2026-12-20» -> «20 dic 2026»
+function formatNeedBy(day: string) {
+  return new Intl.DateTimeFormat('es-ES', { dateStyle: 'medium', timeZone: 'UTC' }).format(new Date(`${day}T12:00:00Z`))
 }
 
 function formatDate(ts: number) {
@@ -133,8 +143,9 @@ export function QuotesPanel({ password }: { password: string }) {
         )}
       </h2>
       <p className="text-sm text-muted-foreground">
-        Cuando alguien rellena el formulario de presupuesto, se guarda aquí y te llega un aviso por Telegram,
-        aunque la persona no llegue a enviar el mensaje por WhatsApp.
+        Cuando alguien pulsa «Enviar» en «Te contactamos nosotros», la solicitud se guarda aquí y te llega un aviso por
+        Telegram. Se conservan 12 meses y después se borran solas. Las solicitudes de «Pide tu presupuesto» (WhatsApp o
+        correo) no se guardan: las escribe el cliente.
       </p>
 
       {/* Interruptor */}
@@ -201,7 +212,7 @@ export function QuotesPanel({ password }: { password: string }) {
           </div>
         ) : (
           visible.map((q) => {
-            const links = contactLinks(q.contact)
+            const links = contactLinks(q.contact, q.email)
             return (
               <div key={q.id} className="rounded-2xl border border-border bg-card p-5">
                 <div className="flex flex-wrap items-center justify-between gap-2">
@@ -227,6 +238,12 @@ export function QuotesPanel({ password }: { password: string }) {
                       <dd className="min-w-0 break-words font-medium">{q.name}</dd>
                     </div>
                   )}
+                  {q.contactVia && (
+                    <div className="flex gap-2">
+                      <dt className="w-20 shrink-0 text-muted-foreground">Prefiere</dt>
+                      <dd className="min-w-0 break-words font-medium">{q.contactVia === 'whatsapp' ? 'WhatsApp' : 'Llamada'}</dd>
+                    </div>
+                  )}
                   {q.callTime && (
                     <div className="flex gap-2">
                       <dt className="w-20 shrink-0 text-muted-foreground">Mejor hora</dt>
@@ -238,17 +255,35 @@ export function QuotesPanel({ password }: { password: string }) {
                     <dd className="min-w-0 break-words font-medium">{q.service || '—'}</dd>
                   </div>
                   <div className="flex gap-2">
-                    <dt className="w-20 shrink-0 text-muted-foreground">Zona</dt>
+                    <dt className="w-20 shrink-0 text-muted-foreground">Lugar</dt>
                     <dd className="min-w-0 break-words font-medium">{q.location || '—'}</dd>
                   </div>
                   <div className="flex gap-2">
                     <dt className="w-20 shrink-0 text-muted-foreground">Detalles</dt>
                     <dd className="min-w-0 whitespace-pre-line break-words">{q.details || '—'}</dd>
                   </div>
+                  {q.needBy && (
+                    <div className="flex gap-2">
+                      <dt className="w-20 shrink-0 text-muted-foreground">Para cuándo</dt>
+                      <dd className="min-w-0 break-words font-medium">{formatNeedBy(q.needBy)} (aprox.)</dd>
+                    </div>
+                  )}
+                  {q.extra && (
+                    <div className="flex gap-2">
+                      <dt className="w-20 shrink-0 text-muted-foreground">Algo más</dt>
+                      <dd className="min-w-0 whitespace-pre-line break-words">{q.extra}</dd>
+                    </div>
+                  )}
                   <div className="flex gap-2">
-                    <dt className="w-20 shrink-0 text-muted-foreground">Contacto</dt>
+                    <dt className="w-20 shrink-0 text-muted-foreground">Teléfono</dt>
                     <dd className="min-w-0 break-words font-medium">{q.contact || 'No ha dejado ninguno'}</dd>
                   </div>
+                  {q.email && (
+                    <div className="flex gap-2">
+                      <dt className="w-20 shrink-0 text-muted-foreground">Correo</dt>
+                      <dd className="min-w-0 break-words font-medium">{q.email} <span className="font-normal text-muted-foreground">(respaldo)</span></dd>
+                    </div>
+                  )}
                   {q.discount && (
                     <div className="flex gap-2">
                       <dt className="w-20 shrink-0 text-muted-foreground">Descuento</dt>

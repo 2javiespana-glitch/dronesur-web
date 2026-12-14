@@ -15,39 +15,39 @@ const ITEMS = [
   {
     name: 'dronesur-theme',
     purpose: 'Recuerda si prefieres el modo claro u oscuro.',
-    type: 'Técnico (preferencia)',
+    type: 'Técnico (preferencia), propia',
     duration: 'Hasta que lo borres',
   },
   {
     name: 'dronesur-a11y',
     purpose: 'Recuerda las opciones que actives en el panel de Accesibilidad (texto grande, contraste, menos animaciones…).',
-    type: 'Técnico (preferencia)',
+    type: 'Técnico (preferencia), propia',
     duration: 'Hasta que lo borres',
   },
   {
     name: 'dronesur-cookie-consent',
     purpose: 'Guarda tu elección sobre las cookies, para no volver a preguntarte.',
-    type: 'Técnico (necesario)',
+    type: 'Técnico (necesario), propia',
     duration: '12 meses',
   },
   {
     name: 'dronesur_desktop_notice',
     purpose: 'Evita repetir un aviso informativo durante tu visita.',
-    type: 'Técnico',
+    type: 'Técnico, propia',
     duration: 'Solo la sesión',
   },
   {
     name: 'Vercel Analytics',
     purpose:
-      'Estadísticas de visitas anónimas y agregadas. Solo se activan si pulsas «Aceptar» en el aviso de cookies.',
-    type: 'Analítica (opcional)',
+      'Estadísticas de visitas agregadas y sin identificarte. Solo se activan si las aceptas en el aviso de cookies.',
+    type: 'Analítica (opcional), de tercero (Vercel)',
     duration: 'Según Vercel; no usa cookies',
   },
   {
     name: 'Vercel Speed Insights',
     purpose:
-      'Mide de forma anónima la velocidad de carga de la web para mejorarla. Solo se activa si pulsas «Aceptar» en el aviso de cookies.',
-    type: 'Analítica (opcional)',
+      'Mide la velocidad de carga de la web, sin identificarte, para mejorarla. Solo se activa si la aceptas en el aviso de cookies.',
+    type: 'Analítica (opcional), de tercero (Vercel)',
     duration: 'Según Vercel; no usa cookies',
   },
   {
@@ -55,20 +55,20 @@ const ITEMS = [
     purpose:
       'Estadísticas de uso de la web (páginas vistas, desplazamiento, clics en enlaces externos y solicitudes de presupuesto) para entender cómo se usa y mejorarla. Solo se cargan si pulsas «Aceptar» en el aviso de cookies; si rechazas o cambias tu elección, se detienen y se borran. No usamos Google Analytics con fines publicitarios.',
     type: 'Analítica (opcional), de tercero (Google)',
-    duration: 'Hasta 2 años',
+    duration: 'Hasta 13 meses',
   },
   {
-    name: 'Recuento de visitas por provincia y hora',
+    name: 'Recuento y registro de visitas (propio)',
     purpose:
-      'Cuenta de forma agregada desde qué provincia nos visitan y a qué día y hora, sin guardar tu IP. Solo se activa si pulsas «Aceptar» en el aviso de cookies.',
-    type: 'Analítica (opcional)',
-    duration: 'No usa cookies ni almacenamiento en tu dispositivo',
+      'Cuenta de forma agregada desde qué provincia nos visitan y a qué día y hora. Además guarda un registro de cada visita, sin identificarte y sin guardar tu IP (día y hora, provincia, ciudad aproximada, tipo de dispositivo, web de procedencia y página de entrada), para saber desde qué zonas llegan las visitas. Solo se activa si lo aceptas en el aviso de cookies.',
+    type: 'Analítica (opcional), propia',
+    duration: 'Registro de visitas: 1 año. Contadores: hasta 13 meses. No usa cookies ni almacenamiento en tu dispositivo',
   },
   {
     name: 'Recuento de aperturas de enlaces',
     purpose:
-      'Cuando se abre un enlace corto de la web (por ejemplo, el de un cartel o un código QR) se suma una unidad a un contador anónimo por día y hora. No guarda tu IP ni ningún dato tuyo.',
-    type: 'Recuento anónimo, sin datos personales',
+      'Cuando se abre un enlace corto de la web (por ejemplo, el de un cartel o un código QR) se suma una unidad a un contador sin datos personales por día y hora. No guarda tu IP ni ningún dato tuyo.',
+    type: 'Recuento sin datos personales, propio',
     duration: 'No usa cookies ni almacenamiento en tu dispositivo',
   },
 ]
@@ -78,39 +78,39 @@ const ITEMS_EN = [
   {
     name: 'dronesur-theme',
     purpose: 'Remembers whether you prefer light or dark mode.',
-    type: 'Technical (preference)',
+    type: 'Technical (preference), own',
     duration: 'Until you delete it',
   },
   {
     name: 'dronesur-a11y',
     purpose: 'Remembers the options you turn on in the Accessibility panel (larger text, contrast, reduced motion…).',
-    type: 'Technical (preference)',
+    type: 'Technical (preference), own',
     duration: 'Until you delete it',
   },
   {
     name: 'dronesur-cookie-consent',
     purpose: 'Stores your cookie choice so we do not ask you again.',
-    type: 'Technical (necessary)',
+    type: 'Technical (necessary), own',
     duration: '12 months',
   },
   {
     name: 'dronesur_desktop_notice',
     purpose: 'Avoids repeating an informational notice during your visit.',
-    type: 'Technical',
+    type: 'Technical, own',
     duration: 'Session only',
   },
   {
     name: 'Vercel Analytics',
     purpose:
-      'Anonymous, aggregated visit statistics. They are only activated if you click “Accept” in the cookie notice.',
-    type: 'Analytics (optional)',
+      'Aggregated visit statistics, without identifying you. They are only activated if you accept them in the cookie notice.',
+    type: 'Analytics (optional), third party (Vercel)',
     duration: 'According to Vercel; does not use cookies',
   },
   {
     name: 'Vercel Speed Insights',
     purpose:
-      'Anonymously measures how fast the website loads so we can improve it. It is only activated if you click “Accept” in the cookie notice.',
-    type: 'Analytics (optional)',
+      'Measures how fast the website loads, without identifying you, so we can improve it. It is only activated if you accept it in the cookie notice.',
+    type: 'Analytics (optional), third party (Vercel)',
     duration: 'According to Vercel; does not use cookies',
   },
   {
@@ -118,20 +118,20 @@ const ITEMS_EN = [
     purpose:
       'Website usage statistics (page views, scrolling, clicks on external links and quote requests) to understand how the site is used and improve it. They are only loaded if you click “Accept” in the cookie notice; if you reject or change your choice they are stopped and deleted. We do not use Google Analytics for advertising.',
     type: 'Analytics (optional), third party (Google)',
-    duration: 'Up to 2 years',
+    duration: 'Up to 13 months',
   },
   {
-    name: 'Visit count by province and hour',
+    name: 'Visit count and visit log (own)',
     purpose:
-      'Counts, in aggregate, which province visitors come from and on what day and hour, without storing your IP. It is only activated if you click “Accept” in the cookie notice.',
-    type: 'Analytics (optional)',
-    duration: 'Does not use cookies or storage on your device',
+      'Counts, in aggregate, which province visitors come from and on what day and hour. It also keeps a record of each visit, without identifying you and without storing your IP (date and time, province, approximate city, device type, referring website and landing page), so we know which areas visits come from. It is only activated if you accept it in the cookie notice.',
+    type: 'Analytics (optional), own',
+    duration: 'Visit log: 1 year. Counters: up to 13 months. Does not use cookies or storage on your device',
   },
   {
     name: 'Link opening count',
     purpose:
-      'When a short link on the website is opened (for example, the one on a poster or a QR code), one unit is added to an anonymous counter per day and hour. It does not store your IP or any other data about you.',
-    type: 'Anonymous count, no personal data',
+      'When a short link on the website is opened (for example, the one on a poster or a QR code), one unit is added to a counter with no personal data per day and hour. It does not store your IP or any other data about you.',
+    type: 'Count with no personal data, own',
     duration: 'Does not use cookies or storage on your device',
   },
 ]

@@ -8,16 +8,39 @@ export type Quote = {
   service: string
   location: string
   details: string
-  contact: string // teléfono o correo que dejó el cliente (puede ir vacío)
+  contact: string // teléfono que dejó el cliente (en solicitudes antiguas podía ser un correo; puede ir vacío)
   discount: boolean // pidió el descuento de bienvenida
   lang: 'es' | 'en'
   // 'whatsapp' / 'email': solicitudes antiguas (el cliente escribía él). 'callback': «Te contactamos nosotros»,
   // el cliente deja su contacto y pulsa «Enviar».
   channel: 'whatsapp' | 'email' | 'callback'
-  name?: string // nombre (opcional, solo en 'callback')
-  callTime?: string // cuándo prefiere que lo llamemos (solo en 'callback')
+  name?: string // nombre (obligatorio en 'callback')
+  callTime?: string // hora que prefiere que le contactemos, escrita por él en texto libre (solo en 'callback')
+  email?: string // correo opcional: SOLO como respaldo si el teléfono falla (solo en 'callback')
+  contactVia?: 'call' | 'whatsapp' // cómo prefiere que le contactemos (solo en 'callback')
+  needBy?: string // fecha aproximada en la que lo necesita, AAAA-MM-DD (opcional, solo en 'callback')
+  extra?: string // «algo más que quieras añadir» (opcional, solo en 'callback')
   status: QuoteStatus
 }
+
+// Las solicitudes se guardan este tiempo y después se borran solas (lo hace /api/quotes).
+export const QUOTE_RETENTION_DAYS = 365
+export const QUOTE_RETENTION_MS = QUOTE_RETENTION_DAYS * 24 * 60 * 60 * 1000
+
+// Provincias que se ofrecen en «Te contactamos nosotros». «Otro» abre un cuadro de texto para que el cliente diga de dónde es.
+export const QUOTE_PROVINCES = [
+  'Almería',
+  'Cádiz',
+  'Córdoba',
+  'Granada',
+  'Huelva',
+  'Jaén',
+  'Málaga',
+  'Sevilla',
+  'Murcia',
+] as const
+
+export const QUOTE_PROVINCE_OTHER = 'other'
 
 // enabled = false: el formulario sigue abriendo WhatsApp/correo como siempre,
 // pero no se guarda nada ni se avisa por Telegram.

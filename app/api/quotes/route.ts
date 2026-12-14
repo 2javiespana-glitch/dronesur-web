@@ -6,15 +6,18 @@ import { notifyTelegram } from '@/lib/telegram'
 import { SITE_URL } from '@/lib/seo'
 import {
   DEFAULT_QUOTES_CONFIG,
+  QUOTE_RETENTION_MS,
   type Quote,
   type QuoteStatus,
   type QuotesConfig,
 } from '@/lib/quotes'
 
 // Solicitudes de presupuesto.
-// La opción «Te contactamos nosotros» del formulario guarda aquí la solicitud (contacto, hora preferida, servicio,
-// zona y detalles) SOLO cuando el cliente pulsa «Enviar», y te llega un aviso por Telegram.
-// La opción «Pide tu presupuesto» (WhatsApp / correo) ya no guarda nada: el cliente escribe él.
+// La opción «Te contactamos nosotros» del formulario guarda aquí la solicitud (nombre, teléfono, lugar, hora preferida,
+// servicio, fecha aproximada y detalles) SOLO cuando el cliente pulsa «Enviar», y te llega un aviso por Telegram.
+// La opción «Pide tu presupuesto» (WhatsApp / correo) no guarda nada: el cliente escribe él.
+// Las solicitudes se guardan 12 meses (QUOTE_RETENTION_MS) y después se borran solas: en cada envío y cada vez que
+// abres el panel de admin se descartan las que ya han caducado.
 //
 // - GET ?config=1  -> { enabled }  (público: el formulario lo usa para saber si avisa de que se guarda)
 // - GET            -> { quotes, config }  (solo admin)
@@ -52,6 +55,24 @@ const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/
 function hasValidContact(c: string): boolean {
   if (EMAIL_RE.test(c)) return true
   return /^\+?[\d\s().-]+$/.test(c) && c.replace(/\D/g, '').length >= 9
+}
+
+// Teléfono (9 cifras o más). «Te contactamos nosotros» pide teléfono, no correo.
+function isValidPhone(c: string): boolean {
+  return /^\+?[\d\s().-]+$/.test(c) && c.replace(/\D/g, '').length >= 9
+}
+
+// Quita las solicitudes que ya han superado el plazo de conservación (12 meses).
+function keepFresh(list: Quote[]): Quote[] {
+  const limit = Date.now() - QUOTE_RETENTION_MS
+  return list.filter((q) => q.createdAt > limit)
+}
+
+// Fecha aproximada AAAA-MM-DD válida, o vacío.
+function dateOnly(value: unknown): string {
+  const v = text(value, 10)
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(v)) return ''
+  return Number.isNaN(Date.parse(`${v}T12:00:00Z`)) ? '' : v
 }
 
 function worthNotifying(q: Quote): boolean {
@@ -116,14 +137,21 @@ function telegramText(q: Quote, req: Request): string {
     timeZone: 'Europe/Madrid',
   }).format(new Date(q.createdAt))
   if (q.channel === 'callback') {
+    const needBy = q.needBy
+      ? new Intl.DateTimeFormat('es-ES', { dateStyle: 'medium', timeZone: 'UTC' }).format(new Date(`${q.needBy}T12:00:00Z`))
+      : ''
     return (
       `📞 Quiere que le contactemos\n\n` +
       `Nombre: ${q.name || '—'}\n` +
-      `Contacto: ${q.contact}\n` +
-      `Mejor hora: ${q.callTime || 'sin preferencia'}\n\n` +
+      `Teléfono: ${q.contact}\n` +
+      `Prefiere: ${q.contactVia === 'whatsapp' ? 'WhatsApp' : 'Llamada'}\n` +
+      `Mejor hora: ${q.callTime || 'sin preferencia'}\n` +
+      `Correo (respaldo): ${q.email || '—'}\n\n` +
+      `Lugar: ${q.location || '—'}\n` +
       `Servicio: ${q.service || '—'}\n` +
-      `Zona: ${q.location || '—'}\n` +
+      `Para cuándo (aprox.): ${needBy || '—'}\n` +
       `Detalles: ${q.details || '—'}\n` +
+      `Algo más: ${q.extra || '—'}\n` +
       `Descuento de bienvenida: ${q.discount ? 'sí' : 'no'}\n` +
       `Idioma: ${q.lang.toUpperCase()} · ${when}\n` +
       `Zona aprox.: ${v.place} · ${v.device}\n\n` +
@@ -154,7 +182,9 @@ export async function GET(req: Request) {
   const denied = await requireAdmin(req)
   if (denied) return denied
   try {
-    const quotes = await readJSON<Quote[]>(KEY, [])
+    let quotes = await readJSON<Quote[]>(KEY, [])
+    // Borrado automático a los 12 meses: si hay alguna caducada, se elimina de la base de datos.
+    if (keepFresh(quotes).length !== quotes.length) quotes = await updateJSON<Quote[]>(KEY, [], (list) => keepFresh(list))
     quotes.sort((a, b) => b.createdAt - a.createdAt)
     return NextResponse.json({ quotes, config: await readConfig() }, { headers: { 'Cache-Control': 'no-store' } })
   } catch (e) {
@@ -197,13 +227,23 @@ export async function POST(req: Request) {
         lang: input.lang === 'en' ? 'en' : 'es',
         channel: input.channel === 'callback' ? 'callback' : input.channel === 'email' ? 'email' : 'whatsapp',
         ...(input.channel === 'callback'
-          ? { name: text(input.name, 80), callTime: text(input.callTime, 80) }
+          ? {
+              name: text(input.name, 80),
+              callTime: text(input.callTime, 120),
+              email: text(input.email, 120),
+              contactVia: input.contactVia === 'whatsapp' ? ('whatsapp' as const) : ('call' as const),
+              needBy: dateOnly(input.needBy),
+              extra: text(input.extra, 1000),
+            }
           : {}),
         status: 'new',
       }
-      // «Te contactamos nosotros» necesita un teléfono o correo válido: si no, no hay a quién llamar.
-      if (quote.channel === 'callback' && !hasValidContact(quote.contact)) {
-        return fail('Escribe un teléfono o un correo válido para poder contactarte.', 400)
+      // «Te contactamos nosotros»: solo son obligatorios el nombre, el teléfono y el lugar. El correo es opcional.
+      if (quote.channel === 'callback') {
+        if ((quote.name ?? '').length < 2) return fail('Escribe tu nombre para poder contactarte.', 400)
+        if (!isValidPhone(quote.contact)) return fail('Escribe un teléfono válido (9 cifras o más) para poder contactarte.', 400)
+        if (quote.location.length < 2) return fail('Indica el lugar (provincia) donde lo necesitas.', 400)
+        if (quote.email && !EMAIL_RE.test(quote.email)) return fail('El correo no parece válido. Revísalo o déjalo en blanco.', 400)
       }
       // Un formulario completamente vacío no vale la pena guardarlo.
       if (!quote.service && !quote.location && !quote.details && !quote.contact) {
@@ -211,7 +251,7 @@ export async function POST(req: Request) {
       }
       if (!(await underRateLimit(req))) return fail('Demasiadas solicitudes seguidas. Inténtalo más tarde.', 429)
 
-      await updateJSON<Quote[]>(KEY, [], (quotes) => [...quotes, quote].slice(-MAX_STORED))
+      await updateJSON<Quote[]>(KEY, [], (quotes) => [...keepFresh(quotes), quote].slice(-MAX_STORED))
       if (quote.channel === 'callback') {
         if (await firstCallbackRecently(quote.contact)) await notifyTelegram(telegramText(quote, req))
       } else if (worthNotifying(quote) && (await firstNoticeRecently(req))) {
@@ -242,7 +282,7 @@ export async function POST(req: Request) {
     if (!body.id || !status) return fail('Datos no válidos.', 400)
     try {
       const quotes = await updateJSON<Quote[]>(KEY, [], (list) =>
-        list.map((q) => (q.id === body.id ? { ...q, status } : q)),
+        keepFresh(list).map((q) => (q.id === body.id ? { ...q, status } : q)),
       )
       return NextResponse.json({ quotes: quotes.sort((a, b) => b.createdAt - a.createdAt) })
     } catch (e) {
@@ -258,7 +298,7 @@ export async function DELETE(req: Request) {
   if (denied) return denied
   try {
     const { id } = await req.json()
-    const quotes = await updateJSON<Quote[]>(KEY, [], (list) => list.filter((q) => q.id !== id))
+    const quotes = await updateJSON<Quote[]>(KEY, [], (list) => keepFresh(list).filter((q) => q.id !== id))
     return NextResponse.json({ quotes: quotes.sort((a, b) => b.createdAt - a.createdAt) })
   } catch (e) {
     return serverError(e)
