@@ -2,7 +2,7 @@ import type { Lang, Localized } from '@/lib/content'
 import { CITIES } from '@/lib/cities'
 
 // Textos y fotos que se editan desde el panel de admin (ver components/content-panel.tsx):
-// - la música del carrusel
+// - el eslogan del carrusel y su música
 // - la sección "Sobre Dronesur"
 // - la sección "Sobre el piloto"
 // - la banda dorada de garantía (título, texto y condiciones)
@@ -10,6 +10,8 @@ import { CITIES } from '@/lib/cities'
 // Todo lo que esté vacío ('') significa "usa lo de siempre" (o no muestres nada).
 
 export type SiteContent = {
+  // Eslogan grande del carrusel (por defecto «Elevamos la imagen de tu proyecto»). Vacío = el de siempre.
+  hero: { title: Localized }
   music: { url: string }
   about: { image: string; p1: Localized; p2: Localized }
   pilot: { name: string; image: string; text: Localized }
@@ -21,6 +23,7 @@ export type SiteContent = {
 }
 
 export const EMPTY_CONTENT: SiteContent = {
+  hero: { title: { es: '', en: '' } },
   music: { url: '' },
   about: { image: '', p1: { es: '', en: '' }, p2: { es: '', en: '' } },
   pilot: { name: '', image: '', text: { es: '', en: '' } },
@@ -49,6 +52,7 @@ export function normalizeContent(raw: unknown): SiteContent {
   const r = (raw && typeof raw === 'object' ? raw : {}) as Record<string, unknown>
   const section = (key: string) =>
     (r[key] && typeof r[key] === 'object' ? r[key] : {}) as Record<string, unknown>
+  const hero = section('hero')
   const music = section('music')
   const about = section('about')
   const pilot = section('pilot')
@@ -60,6 +64,7 @@ export function normalizeContent(raw: unknown): SiteContent {
     if (text) cities[city.slug] = text
   }
   return {
+    hero: { title: loc(hero.title, 120) },
     music: { url: url(music.url) },
     about: { image: url(about.image), p1: loc(about.p1, 1200), p2: loc(about.p2, 1200) },
     pilot: { name: str(pilot.name, 80), image: url(pilot.image), text: loc(pilot.text, 2000) },

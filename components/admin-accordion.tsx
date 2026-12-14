@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { useEffect, useState, type ReactNode } from 'react'
 import { ChevronDown } from 'lucide-react'
 
 // Un apartado del admin que se abre y se cierra al tocarlo (como las «Más preguntas» de Google).
@@ -8,6 +8,7 @@ import { ChevronDown } from 'lucide-react'
 // - Abierto, enseña la descripción y el contenido del apartado.
 // - El contenido se carga la primera vez que se abre y después se conserva (aunque lo cierres, no pierdes lo que
 //   estabas escribiendo ni se vuelve a pedir nada al servidor).
+// - Se pueden tener varios abiertos a la vez: cada uno solo se cierra cuando tú lo cierras.
 export function AdminAccordion({
   id,
   n,
@@ -25,24 +26,14 @@ export function AdminAccordion({
   onToggle: () => void
   children: ReactNode
 }) {
-  const rowRef = useRef<HTMLDivElement>(null)
   const [seen, setSeen] = useState(open) // ya se abrió alguna vez: se puede montar el contenido
-  const first = useRef(true)
 
   useEffect(() => {
-    if (!open) return
-    setSeen(true)
-    // Al abrir, la fila queda arriba de la pantalla (si no, al cerrarse el apartado anterior te quedas a mitad de página).
-    if (first.current) {
-      first.current = false
-      return
-    }
-    const frame = requestAnimationFrame(() => rowRef.current?.scrollIntoView({ block: 'start', behavior: 'smooth' }))
-    return () => cancelAnimationFrame(frame)
+    if (open) setSeen(true)
   }, [open])
 
   return (
-    <div ref={rowRef} id={id} className="scroll-mt-3 border-b border-border last:border-b-0">
+    <div id={id} className="scroll-mt-3 border-b border-border last:border-b-0">
       <button
         type="button"
         onClick={onToggle}

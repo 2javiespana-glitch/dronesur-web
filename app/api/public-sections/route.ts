@@ -10,7 +10,7 @@ export const dynamic = 'force-dynamic'
 
 const SECTIONS = ['promo', 'coverage', 'guarantee', 'reviews', 'legal', 'about', 'pilot'] as const
 
-export async function GET() {
+export async function GET(req: Request) {
   let saved: Record<string, unknown> = {}
   try {
     saved = await readJSONPublic<Record<string, unknown>>('dronesur:settings', {})
@@ -20,6 +20,11 @@ export async function GET() {
 
   const out: Record<string, boolean> = {}
   for (const key of SECTIONS) out[key] = typeof saved[key] === 'boolean' ? (saved[key] as boolean) : true
+
+  // La oferta solo sale en la cara elegida en el admin (?face=ual o ?face=main; por defecto, la web principal).
+  const face = new URL(req.url).searchParams.get('face') === 'ual' ? 'ual' : 'main'
+  const promoWhere = saved.promoWhere === 'main' ? 'main' : 'ual'
+  out.promo = promoWhere === face
 
   return NextResponse.json(out, {
     headers: { 'Cache-Control': 'public, s-maxage=60, stale-while-revalidate=300' },

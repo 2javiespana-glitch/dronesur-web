@@ -16,10 +16,13 @@ type HeroProps = {
   // A qué sección baja la flecha de abajo a la izquierda (el nombre del ancla, sin «#»). Es la que viene justo
   // después: «promociones» si la oferta está visible y «servicios» si no.
   scrollTo?: string
+  // Eslogan editable desde el admin (vacío = el de siempre).
+  title?: { es: string; en: string }
 }
 
-export function Hero({ videos, music, scrollTo = 'servicios' }: HeroProps) {
+export function Hero({ videos, music, scrollTo = 'servicios', title }: HeroProps) {
   const { t, lang } = useSite()
+  const heroTitle = title?.[lang === 'en' ? 'en' : 'es']?.trim() || t('hero.title')
   const localePath = useLocalePath()
   const { reduceMotion } = useA11y()
   const [index, setIndex] = useState(0)
@@ -551,7 +554,7 @@ export function Hero({ videos, music, scrollTo = 'servicios' }: HeroProps) {
       {/* ---------- MÓVIL: contenido debajo del vídeo, ya no encima ---------- */}
       <div className="flex flex-col items-center gap-5 bg-[#0b0e14] px-4 py-8 text-center sm:hidden">
         <h1 className="text-balance text-3xl font-extrabold leading-tight text-white">
-          {t('hero.title')}
+          {heroTitle}
         </h1>
         <p className="max-w-md text-pretty text-sm text-white/80">{t('hero.subtitle')}</p>
         <a
@@ -580,7 +583,7 @@ export function Hero({ videos, music, scrollTo = 'servicios' }: HeroProps) {
 
         <div className="relative z-10 mx-auto flex h-full max-w-5xl flex-col items-center justify-end px-4 pb-24 text-center">
           <h1 className="animate-fade-up text-balance text-3xl font-extrabold leading-tight text-white drop-shadow-lg sm:text-4xl md:text-[2.6rem] lg:text-[3.25rem]">
-            {t('hero.title')}
+            {heroTitle}
           </h1>
           <p className="animate-fade-up mt-3 max-w-2xl text-pretty text-[0.95rem] text-white/85 drop-shadow md:text-base">
             {t('hero.subtitle')}

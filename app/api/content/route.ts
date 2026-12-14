@@ -7,12 +7,12 @@ import { scheduleCloudinaryRelease } from '@/lib/cloudinary-cleanup'
 // Textos y fotos editables desde el admin: música del carrusel, "Sobre Dronesur", "Sobre el piloto" y la banda de garantía.
 //
 // - GET  -> devuelve el contenido guardado (público, lo usa la página principal)
-// - POST -> { section: 'music' | 'about' | 'pilot' | 'guarantee' | 'cities', data: {...} }  guarda esa sección (solo admin)
+// - POST -> { section: 'hero' | 'music' | 'about' | 'pilot' | 'guarantee' | 'cities', data: {...} }  guarda esa sección (solo admin)
 
 export const dynamic = 'force-dynamic'
 
 const KEY = 'dronesur:content'
-const SECTIONS = ['music', 'about', 'pilot', 'guarantee', 'cities'] as const
+const SECTIONS = ['hero', 'music', 'about', 'pilot', 'guarantee', 'cities'] as const
 type Section = (typeof SECTIONS)[number]
 
 export async function GET() {

@@ -79,8 +79,9 @@ async function safe<T>(job: () => Promise<T>, fallback: T): Promise<T> {
   }
 }
 
-// `ual: true` es la cara /ual (con oferta). Sin él (la web principal), la oferta NO sale: ni el banner, ni su texto,
-// ni la sección «oportunidad» llegan siquiera a la página, así que no están ni en el código que ve el navegador.
+// `ual: true` es la cara /ual. La oferta (banner, su texto y la sección «oportunidad») solo se prepara en la cara
+// que elijas en el admin (`promoWhere`: 'main' o 'ual'; por defecto 'ual'). En la otra cara ni siquiera llega a la
+// página, así que no está ni en el código que ve el navegador.
 export async function loadHomeData({ ual = false }: { ual?: boolean } = {}): Promise<HomeData> {
   const [media, categories, savedSettings, savedContent] = await Promise.all([
     safe(() => readJSONPublic<MediaItem[]>('dronesur:media', []), [] as MediaItem[]),
@@ -122,11 +123,14 @@ export async function loadHomeData({ ual = false }: { ual?: boolean } = {}): Pro
   for (const key of TOGGLE_KEYS) {
     if (typeof savedSettings?.[key] === 'boolean') settings[key] = savedSettings[key] as boolean
   }
-  if (!ual) settings.promo = false // la web principal no lleva la oferta
+  // ¿La oferta sale en esta cara? Siempre sale en una de las dos (la que elijas en el admin).
+  const promoWhere = savedSettings?.promoWhere === 'main' ? 'main' : 'ual'
+  const promoHere = promoWhere === (ual ? 'ual' : 'main')
+  settings.promo = promoHere
 
   let promoOverride: PromoOverride | null = null
   const rawPromo = savedSettings?.promoOverride
-  if (ual && rawPromo && typeof rawPromo === 'object') {
+  if (promoHere && rawPromo && typeof rawPromo === 'object') {
     const po = rawPromo as Record<string, unknown>
     const clean = {} as PromoOverride
     for (const key of PROMO_KEYS) clean[key] = typeof po[key] === 'string' ? (po[key] as string) : ''
@@ -136,7 +140,7 @@ export async function loadHomeData({ ual = false }: { ual?: boolean } = {}): Pro
   // Sección «oportunidad»: solo se prepara si está activada (empieza oculta hasta que la actives en el admin).
   // El carrusel son las fotos y vídeos de la categoría interna 'showcase', en el orden del admin.
   let showcase: ShowcaseData | null = null
-  if (ual && savedSettings?.showcase === true) {
+  if (promoHere && savedSettings?.showcase === true) {
     const carousel = savedSettings.showcaseCarousel !== false
     const slides: ShowcaseSlide[] = carousel
       ? items

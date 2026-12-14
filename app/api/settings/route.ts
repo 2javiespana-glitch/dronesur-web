@@ -27,7 +27,12 @@ export type PromoOverride = {
   finePrintEn: string
 }
 
+// Dónde se ve la oferta de bienvenida (banner, casilla del formulario y sección «oportunidad»):
+// 'main' = web principal (dronesur.es), 'ual' = dronesur.es/ual. Siempre sale en uno de los dos.
+export type PromoWhere = 'main' | 'ual'
+
 export type SiteSettings = {
+  promoWhere: PromoWhere
   promo: boolean
   coverage: boolean
   guarantee: boolean
@@ -56,6 +61,7 @@ const EMPTY_PROMO_OVERRIDE: PromoOverride = {
 }
 
 const DEFAULT_SETTINGS: SiteSettings = {
+  promoWhere: 'ual',
   promo: true,
   coverage: true,
   guarantee: true,
@@ -87,6 +93,7 @@ const BOOLEAN_KEYS = [
 function sanitizeSettings(input: unknown): Partial<SiteSettings> {
   const src = (input && typeof input === 'object' ? input : {}) as Record<string, unknown>
   const out: Partial<SiteSettings> = {}
+  if (src.promoWhere === 'main' || src.promoWhere === 'ual') out.promoWhere = src.promoWhere
   for (const key of BOOLEAN_KEYS) {
     if (typeof src[key] === 'boolean') out[key] = src[key] as boolean
   }
@@ -116,6 +123,7 @@ export async function GET() {
       {
         ...DEFAULT_SETTINGS,
         ...saved,
+        promoWhere: saved.promoWhere === 'main' ? 'main' : 'ual',
         quoteDiscount: normalizeQuoteDiscount(saved.quoteDiscount),
         showcaseText: normalizeShowcaseText(saved.showcaseText),
       },

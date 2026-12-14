@@ -18,7 +18,7 @@ import {
 // "Sobre Dronesur" y "Sobre el piloto". Cada bloque se guarda solo, sin botón (ver lib/use-autosave.tsx).
 // Habla con /api/content, que solo guarda si la contraseña de admin es correcta.
 
-type Section = 'music' | 'about' | 'pilot' | 'guarantee' | 'cities'
+type Section = 'hero' | 'music' | 'about' | 'pilot' | 'guarantee' | 'cities'
 type Message = { ok: boolean; text: string } | null
 
 const inputClass =
@@ -188,6 +188,65 @@ function ImageField({
       </div>
       {error && <p className="mt-2 text-sm text-destructive">{error}</p>}
     </DropZone>
+  )
+}
+
+// ---------------------------------------------------------------------------
+// Eslogan del carrusel
+// ---------------------------------------------------------------------------
+function HeroBlock({
+  password,
+  initial,
+  autosave,
+}: {
+  password: string
+  initial: SiteContent['hero']
+  autosave: boolean
+}) {
+  const defaults = { es: T['hero.title']?.es ?? '', en: T['hero.title']?.en ?? '' }
+  // Si todavía no has cambiado nada, se muestra el eslogan actual de la web para que lo edites.
+  const [titleEs, setTitleEs] = useState(initial.title.es || defaults.es)
+  const [titleEn, setTitleEn] = useState(initial.title.en || defaults.en)
+  const [message, setMessage] = useState<Message>(null)
+
+  const auto = useAutoSave({
+    value: { title: { es: titleEs, en: titleEn } },
+    enabled: autosave,
+    save: async (data, { keepalive }) => {
+      const result = await saveSection(password, 'hero', data, keepalive)
+      return result.ok ? null : result.error
+    },
+  })
+
+  const restore = () => {
+    setTitleEs(defaults.es)
+    setTitleEn(defaults.en)
+    setMessage({ ok: true, text: 'Eslogan original cargado.' })
+  }
+
+  return (
+    <Card
+      title="Eslogan del carrusel"
+      description="La frase grande que se ve encima del carrusel de vídeos. Si dejas el inglés vacío, esa versión usa el eslogan de siempre."
+    >
+      <div className="grid gap-4 md:grid-cols-2">
+        <div>
+          <label className="mb-1.5 block text-sm font-medium">Eslogan (español)</label>
+          <input value={titleEs} onChange={(e) => setTitleEs(e.target.value)} maxLength={120} className={inputClass} />
+        </div>
+        <div>
+          <label className="mb-1.5 block text-sm font-medium">Eslogan (inglés)</label>
+          <input value={titleEn} onChange={(e) => setTitleEn(e.target.value)} maxLength={120} className={inputClass} />
+        </div>
+      </div>
+      <div className="flex flex-wrap items-center gap-3">
+        <button type="button" onClick={restore} className={secondaryButton}>
+          Volver al eslogan original
+        </button>
+        <AutoSaveStatus status={auto.status} error={auto.error} />
+        <Status message={message} />
+      </div>
+    </Card>
   )
 }
 
@@ -635,7 +694,7 @@ function CitiesBlock({
 }
 
 // ---------------------------------------------------------------------------
-export type ContentBlockKey = 'music' | 'about' | 'pilot' | 'guarantee' | 'cities'
+export type ContentBlockKey = 'hero' | 'music' | 'about' | 'pilot' | 'guarantee' | 'cities'
 
 // Sin props extra muestra los cuatro bloques (como antes). Con `show` solo los que se indiquen,
 // para poder colocar cada uno en su sitio dentro del admin.
@@ -693,6 +752,7 @@ export function ContentPanel({
               (para no borrar lo anterior). Recarga la página e inténtalo de nuevo.
             </p>
           )}
+          {has('hero') && <HeroBlock password={password} initial={content.hero} autosave={!failed} />}
           {has('music') && <MusicBlock password={password} initial={content.music} autosave={!failed} />}
           {has('about') && <AboutBlock password={password} initial={content.about} autosave={!failed} />}
           {has('pilot') && <PilotBlock password={password} initial={content.pilot} autosave={!failed} />}

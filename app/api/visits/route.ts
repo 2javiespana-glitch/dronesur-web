@@ -8,6 +8,7 @@ import { DAILY_KEY, DAILY_READY_KEY, VISITS_DAY_KEY } from '@/lib/daily-stats'
 // Recuento de visitas por provincia, sin formulario.
 // - POST  cualquier visitante que haya aceptado las cookies de estadísticas (lo llama components/visit-tracker.tsx)
 // - GET   ?days=30  solo admin: totales por provincia + últimas visitas
+// - GET   ?history=1  solo admin: todas las visitas guardadas (últimos 30 días, de más reciente a más antigua)
 //
 // Qué se guarda (nunca la IP):
 //   · un contador por día y provincia, y otro por día y hora (se conservan ~13 meses, sin ningún dato individual)
@@ -179,6 +180,32 @@ export async function GET(req: Request) {
   if (denied) return denied
 
   const url = new URL(req.url)
+
+  // «Ver más» de las últimas visitas: todo el registro que se conserva (30 días, hasta 200 por día).
+  if (url.searchParams.get('history') === '1') {
+    try {
+      const keepDays = Math.ceil(LIST_TTL / 86400)
+      const lists = await Promise.all(
+        Array.from({ length: keepDays }, (_, i) => redis(['LRANGE', LIST_KEY(madridDay(i)), '0', String(MAX_LIST_PER_DAY - 1)])),
+      )
+      const visits: Visit[] = lists
+        .flatMap((l: unknown) => (Array.isArray(l) ? l : []))
+        .map((raw: unknown) => {
+          try {
+            return JSON.parse(String(raw)) as Visit
+          } catch {
+            return null
+          }
+        })
+        .filter((v): v is Visit => v !== null)
+        .sort((a, b) => b.t - a.t)
+        .slice(0, 1000)
+      return NextResponse.json({ visits }, { headers: { 'Cache-Control': 'no-store' } })
+    } catch (e) {
+      return serverError(e)
+    }
+  }
+
   const days = Math.min(Math.max(Math.round(Number(url.searchParams.get('days'))) || 30, 1), 90)
 
   try {

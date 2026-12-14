@@ -23,6 +23,10 @@ const secondaryButton =
 
 const RANGES = [7, 30, 90]
 
+// Últimas visitas: se ven 5 y, con «Ver más», se van sumando de 20 en 20 hasta donde llega el registro (30 días).
+const RECENT_FIRST = 5
+const RECENT_STEP = 20
+
 // Vistas de «Visitas a la web por hora»: la cuadrícula por horas (la de siempre) y calendarios por día.
 type View = 'hours' | CalendarRange
 const VIEWS: { id: View; label: string }[] = [
@@ -47,6 +51,34 @@ export function VisitsPanel({ password }: { password: string }) {
   const [loading, setLoading] = useState(true)
   const [tick, setTick] = useState(0) // sube al pulsar «Actualizar» o reiniciar, para que las horas se recarguen también
   const [view, setView] = useState<View>('hours') // por defecto la cuadrícula por horas, para no saturar el panel
+  // «Ver más» de las últimas visitas: el registro completo se pide solo la primera vez que se pulsa.
+  const [history, setHistory] = useState<Visit[] | null>(null)
+  const [historyLoading, setHistoryLoading] = useState(false)
+  const [historyError, setHistoryError] = useState('')
+  const [shown, setShown] = useState(RECENT_FIRST)
+
+  const loadHistory = useCallback(async () => {
+    setHistoryLoading(true)
+    setHistoryError('')
+    try {
+      const res = await fetch('/api/visits?history=1', {
+        cache: 'no-store',
+        headers: { 'x-admin-password': password },
+      })
+      const json = await res.json().catch(() => null)
+      if (!res.ok) throw new Error(json?.error || 'No se pudo cargar el historial de visitas.')
+      setHistory(Array.isArray(json?.visits) ? (json.visits as Visit[]) : [])
+    } catch (e) {
+      setHistoryError(e instanceof Error ? e.message : 'No se pudo cargar el historial de visitas.')
+    } finally {
+      setHistoryLoading(false)
+    }
+  }, [password])
+
+  const showMore = async () => {
+    if (!history) await loadHistory()
+    setShown((n) => n + RECENT_STEP)
+  }
 
   const load = useCallback(async () => {
     setLoading(true)
@@ -86,9 +118,16 @@ export function VisitsPanel({ password }: { password: string }) {
     } catch (e) {
       setError(e instanceof Error ? e.message : 'No se pudo reiniciar el recuento.')
     }
+    setHistory(null)
+    setShown(RECENT_FIRST)
     setTick((t) => t + 1)
     await load()
   }
+
+  // Lista que se enseña: al principio las 5 de siempre; tras «Ver más», el registro completo.
+  const visitsList = history ?? data?.recent ?? []
+  const visibleVisits = visitsList.slice(0, shown)
+  const hasMore = history ? shown < history.length : true
 
   const max = data?.totals[0]?.visits || 1
   const refMax = data?.refs?.[0]?.visits || 1
@@ -216,7 +255,7 @@ export function VisitsPanel({ password }: { password: string }) {
           <p className="mt-4 text-sm text-muted-foreground">Sin visitas recientes.</p>
         )}
         <ul className="mt-4 divide-y divide-border">
-          {data?.recent.map((v, i) => (
+          {visibleVisits.map((v, i) => (
             <li key={`${v.t}-${i}`} className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 py-2 text-sm">
               <span className="font-medium">
                 {v.province}
@@ -231,6 +270,26 @@ export function VisitsPanel({ password }: { password: string }) {
             </li>
           ))}
         </ul>
+        {historyError && <p className="mt-3 text-sm text-destructive">{historyError}</p>}
+        {(hasMore || shown > RECENT_FIRST) && (
+          <div className="mt-4 flex flex-wrap items-center gap-2">
+            {hasMore && (
+              <button type="button" onClick={() => void showMore()} disabled={historyLoading} className={secondaryButton}>
+                {historyLoading ? 'Cargando...' : 'Ver más'}
+              </button>
+            )}
+            {shown > RECENT_FIRST && (
+              <button type="button" onClick={() => setShown(RECENT_FIRST)} className={secondaryButton}>
+                Ver menos
+              </button>
+            )}
+            {history && (
+              <span className="text-xs text-muted-foreground">
+                Mostrando {Math.min(shown, history.length)} de {history.length} (se guardan 30 días)
+              </span>
+            )}
+          </div>
+        )}
       </div>
 
       <p className="text-xs text-muted-foreground">

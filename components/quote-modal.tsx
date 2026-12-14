@@ -43,13 +43,15 @@ export function QuoteProvider({ children }: { children: React.ReactNode }) {
   const [discount, setDiscount] = useState(true)
   // Ajustes de la casilla de descuento (los decide el admin). null = todavía cargando: la casilla no se muestra.
   const [discountCfg, setDiscountCfg] = useState<QuoteDiscount | null>(null)
+  // ¿La oferta está elegida para esta cara (web principal o /ual)? Lo decide el admin. Hasta cargar, no se muestra.
+  const [promoHere, setPromoHere] = useState(false)
   // Letra pequeña bajo la casilla del descuento (la escribe el admin; vacío = no se muestra).
   const [finePrintCfg, setFinePrintCfg] = useState<{ es: string; en: string }>({ es: '', en: '' })
   const [categories, setCategories] = useState<Category[]>(CATEGORIES)
 
-  // La oferta solo existe en la cara /ual. En la web principal la casilla nunca sale, aunque esté activada en el admin
-  // (y se comprueba aquí, no solo al cargar, porque este formulario sigue montado al pasar de una cara a otra).
-  const offerEnabled = isUal && discountCfg?.enabled === true
+  // La casilla solo sale en la cara que hayas elegido en el admin («mostrar en la web principal» o «en /ual»).
+  // Se comprueba aquí, no solo al cargar, porque este formulario sigue montado al pasar de una cara a otra.
+  const offerEnabled = promoHere && discountCfg !== null
   // Solo cuenta como «pedir descuento» si la casilla está activada en el admin y marcada.
   const discountOn = offerEnabled && discount
   const custom = (es: string | undefined, en: string | undefined) => ((lang === 'en' ? en : es) ?? '').trim()
@@ -84,15 +86,15 @@ export function QuoteProvider({ children }: { children: React.ReactNode }) {
   }, [isOpen])
 
   // Al abrir el formulario, lee los ajustes de la casilla de descuento (activada/desactivada y sus textos).
-  // Solo en la cara /ual: en la web principal ni siquiera se piden.
   useEffect(() => {
-    if (!isOpen || !isUal) return
+    if (!isOpen) return
     let cancelled = false
     fetch('/api/settings', { cache: 'no-store' })
       .then((r) => (r.ok ? r.json() : null))
       .then((data) => {
         if (cancelled) return
         setDiscountCfg(normalizeQuoteDiscount(data?.quoteDiscount))
+        setPromoHere((data?.promoWhere === 'main' ? 'main' : 'ual') === (isUal ? 'ual' : 'main'))
         const po = data?.promoOverride
         setFinePrintCfg({
           es: typeof po?.finePrintEs === 'string' ? po.finePrintEs : '',
@@ -101,7 +103,10 @@ export function QuoteProvider({ children }: { children: React.ReactNode }) {
       })
       .catch(() => {
         // Si falla, se muestra la casilla de siempre (activada, con los textos de siempre).
-        if (!cancelled) setDiscountCfg((prev) => prev ?? normalizeQuoteDiscount(null))
+        if (!cancelled) {
+          setDiscountCfg((prev) => prev ?? normalizeQuoteDiscount(null))
+          setPromoHere(isUal) // sin conexión se deja como siempre: la oferta solo en /ual
+        }
       })
     return () => {
       cancelled = true

@@ -77,7 +77,7 @@ export function SiteHeader({ sections }: { sections?: VisibilitySettings } = {})
   useEffect(() => {
     if (sections) return
     let cancelled = false
-    fetch('/api/public-sections')
+    fetch(`/api/public-sections?face=${isUal ? 'ual' : 'main'}`)
       .then((r) => (r.ok ? r.json() : null))
       .then((data) => {
         if (!cancelled && data) setSettings(data)
@@ -88,12 +88,12 @@ export function SiteHeader({ sections }: { sections?: VisibilitySettings } = {})
     return () => {
       cancelled = true
     }
-  }, [sections])
+  }, [sections, isUal])
 
-  // Un enlace se oculta solo si su sección está explícitamente en false. El de «Promociones» solo existe en la
-  // cara /ual: la web principal no lleva oferta, así que tampoco el enlace.
+  // Un enlace se oculta solo si su sección está explícitamente en false. El de «Promociones» solo sale si la oferta
+  // está visible en esta cara (la que elijas en el admin).
   const visibleLinks = LINKS.filter(
-    (l) => (l.section !== 'promo' || isUal) && (!l.section || settings[l.section] !== false),
+    (l) => (l.section !== 'promo' || settings.promo === true) && (!l.section || settings[l.section] !== false),
   )
 
   // Sin scroll, la cabecera tiene un fondo oscuro FIJO (en modo claro y oscuro), así que el texto

@@ -42,9 +42,11 @@ export default function AdminPage() {
   const router = useRouter()
   const [reviews, setReviews] = useState<Review[]>([])
   const [reviewsError, setReviewsError] = useState('')
-  // Apartado del admin que está abierto (solo uno a la vez; null = todos cerrados).
-  const [openSection, setOpenSection] = useState<string | null>(null)
-  const toggleSection = (id: string) => setOpenSection((cur) => (cur === id ? null : id))
+  // Apartados del admin que están abiertos. Puede haber varios a la vez: cada uno se cierra solo cuando tú lo cierras.
+  const [openSections, setOpenSections] = useState<string[]>([])
+  const isOpen = (id: string) => openSections.includes(id)
+  const toggleSection = (id: string) =>
+    setOpenSections((cur) => (cur.includes(id) ? cur.filter((x) => x !== id) : [...cur, id]))
 
   const loadReviews = () => {
     fetch('/api/reviews', { cache: 'no-store', headers: { 'x-admin-password': pass } })
@@ -157,6 +159,7 @@ export default function AdminPage() {
   }
 
   type SiteSettings = {
+    promoWhere: 'main' | 'ual' // dónde se ve la oferta: web principal o /ual (siempre en una de las dos)
     promo: boolean
     coverage: boolean
     guarantee: boolean
@@ -171,6 +174,7 @@ export default function AdminPage() {
     showcaseText: ShowcaseText
   }
   const DEFAULT_SETTINGS: SiteSettings = {
+    promoWhere: 'ual',
     promo: true,
     coverage: true,
     guarantee: true,
@@ -334,13 +338,21 @@ export default function AdminPage() {
   }
 
 
-  // Un solo interruptor para la oferta: manda el banner; la casilla del formulario se iguala al pulsarlo.
-  const discountOn = settings.promo
-  const discountMismatch = settings.promo !== settings.quoteDiscount.enabled
+  // La oferta sale siempre en una de las dos caras (web principal o /ual); aquí se elige en cuál.
+  const promoWhere = settings.promoWhere
+  const setPromoWhere = (where: 'main' | 'ual') => {
+    if (where === promoWhere) return
+    saveSettings({
+      ...settings,
+      promoWhere: where,
+      promo: true,
+      quoteDiscount: { ...settings.quoteDiscount, enabled: true },
+    })
+  }
 
   // Casilla "mostrar / ocultar" de cada sección de la página principal.
   const visibilityToggle = (
-    key: Exclude<keyof SiteSettings, 'promoOverride' | 'quoteDiscount' | 'showcaseText'>,
+    key: Exclude<keyof SiteSettings, 'promoWhere' | 'promoOverride' | 'quoteDiscount' | 'showcaseText'>,
     label: string,
     prefix = 'Mostrar en la web',
   ) => (
@@ -359,9 +371,8 @@ export default function AdminPage() {
   )
 
   const INDEX: { id: string; label: string }[] = [
-    { id: 'admin-inicio', label: 'Inicio' },
+    { id: 'admin-inicio', label: 'Carrusel' },
     { id: 'admin-descuento', label: 'Descuento' },
-    { id: 'admin-oportunidad', label: 'Oportunidad' },
     { id: 'admin-servicios', label: 'Servicios' },
     { id: 'admin-sobre', label: 'Sobre nosotros' },
     { id: 'admin-piloto', label: 'Piloto' },
@@ -378,7 +389,7 @@ export default function AdminPage() {
   useEffect(() => {
     if (!authed) return
     const hash = window.location.hash.slice(1)
-    if (INDEX.some((i) => i.id === hash)) setOpenSection(hash)
+    if (INDEX.some((i) => i.id === hash)) setOpenSections((cur) => (cur.includes(hash) ? cur : [...cur, hash]))
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [authed])
 
@@ -451,22 +462,23 @@ export default function AdminPage() {
 
 
       <p className="mt-6 text-sm text-muted-foreground">
-        Toca un apartado para abrirlo. Van en el mismo orden que la página principal, y cada uno tiene su casilla para
+        Toca un apartado para abrirlo; puedes tener varios abiertos a la vez y cada uno se cierra solo cuando tú lo cierras. Van en el mismo orden que la página principal, y cada uno tiene su casilla para
         mostrarlo u ocultarlo en la web.
       </p>
 
       {/* Lista de apartados desplegables */}
       <div className="mt-4 overflow-hidden rounded-2xl border border-border bg-card">
 
-      {/* 1 · INICIO (carrusel + música) */}
+      {/* 1 · CARRUSEL (eslogan + vídeos + música) */}
       <AdminAccordion
         id="admin-inicio"
         n={1}
-        title={'Inicio'}
-        desc={'Lo primero que se ve al abrir la web: el carrusel de vídeos y su música. Siempre visible.'}
-        open={openSection === 'admin-inicio'}
+        title={'Carrusel'}
+        desc={'Lo primero que se ve al abrir la web: el eslogan, el carrusel de vídeos y su música. Siempre visible.'}
+        open={isOpen('admin-inicio')}
         onToggle={() => toggleSection('admin-inicio')}
       >
+        <ContentPanel password={pass} show={['hero']} />
         <MediaManager password={pass} only="hero" />
         <ContentPanel password={pass} show={['music']} />
       </AdminAccordion>
@@ -476,54 +488,59 @@ export default function AdminPage() {
         id="admin-descuento"
         n={2}
         title={'Banner de bienvenida y descuento'}
-        desc={'Un solo interruptor activa o desactiva a la vez el banner de debajo del carrusel y la casilla de descuento del formulario de presupuesto. Abajo editas el texto de cada uno.'}
-        open={openSection === 'admin-descuento'}
+        desc={'Eliges en qué web sale el descuento (la principal o /ual): el banner de debajo del carrusel, la casilla del formulario de presupuesto y la sección de oportunidad. Abajo editas los textos.'}
+        open={isOpen('admin-descuento')}
         onToggle={() => toggleSection('admin-descuento')}
       >
-        {/* Interruptor ÚNICO: activa/desactiva a la vez el banner y la casilla del formulario */}
-        <div className="mt-4 flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-border bg-card p-5">
-          <div className="min-w-0 flex-1">
-            <p className="text-sm font-bold">
-              Oferta de bienvenida (banner + formulario de presupuesto):{' '}
-              <span className={discountOn ? 'text-gold' : 'text-muted-foreground'}>
-                {discountOn ? 'ACTIVADA' : 'DESACTIVADA'}
-              </span>
-            </p>
-            <p className="mt-1 text-xs text-muted-foreground">
-              {discountOn
-                ? 'Se ve el banner debajo del carrusel y la casilla de descuento dentro del formulario de presupuesto.'
-                : 'Desactivada: no sale el banner ni la casilla, y el mensaje de WhatsApp o correo nunca menciona ningún descuento.'}
-            </p>
-            {discountMismatch && (
-              <p className="mt-1 text-xs text-muted-foreground">
-                Ahora mismo el banner y la casilla estaban en estados distintos; al pulsar el interruptor quedan los
-                dos igual.
-              </p>
-            )}
-          </div>
-          <button
-            type="button"
-            role="switch"
-            aria-checked={discountOn}
-            aria-label="Activar o desactivar la oferta de bienvenida en el banner y en el formulario de presupuesto"
-            onClick={() =>
-              saveSettings({
-                ...settings,
-                promo: !discountOn,
-                quoteDiscount: { ...settings.quoteDiscount, enabled: !discountOn },
-              })
-            }
-            disabled={settingsSaving}
-            className={`relative h-7 w-12 shrink-0 rounded-full transition disabled:opacity-60 ${
-              discountOn ? 'bg-[var(--gold)]' : 'bg-muted'
-            }`}
+        {/* Selector: dónde sale el descuento. Siempre está en uno de los dos sitios. */}
+        <div className="mt-4 rounded-2xl border border-border bg-card p-5">
+          <p className="text-sm font-bold">¿Dónde se ve el descuento?</p>
+          <p className="mt-1 text-xs text-muted-foreground">
+            Sale siempre en uno de los dos sitios. Lo que elijas se aplica a la vez al banner, a la casilla del
+            formulario de presupuesto y a la sección de oportunidad. En el otro sitio no aparece nada de la oferta.
+          </p>
+          <div
+            role="radiogroup"
+            aria-label="Dónde se muestra el descuento"
+            className="mt-4 grid grid-cols-2 gap-1 rounded-full border border-border bg-muted p-1"
           >
-            <span
-              className={`absolute top-0.5 h-6 w-6 rounded-full bg-white shadow transition-all ${
-                discountOn ? 'left-[22px]' : 'left-0.5'
-              }`}
-            />
-          </button>
+            {(
+              [
+                { value: 'main', label: 'Mostrar en la web principal', sub: 'dronesur.es' },
+                { value: 'ual', label: 'Mostrar en /ual', sub: 'dronesur.es/ual' },
+              ] as const
+            ).map((opt) => {
+              const active = promoWhere === opt.value
+              return (
+                <button
+                  key={opt.value}
+                  type="button"
+                  role="radio"
+                  aria-checked={active}
+                  onClick={() => setPromoWhere(opt.value)}
+                  disabled={settingsSaving}
+                  className={`rounded-full px-3 py-2.5 text-center text-sm font-semibold transition disabled:opacity-60 ${
+                    active
+                      ? 'bg-[var(--gold)] text-[var(--gold-foreground)] shadow'
+                      : 'text-muted-foreground hover:text-foreground'
+                  }`}
+                >
+                  <span className="block">{opt.label}</span>
+                  <span className={`block text-[11px] font-normal ${active ? 'opacity-80' : 'opacity-70'}`}>
+                    {opt.sub}
+                  </span>
+                </button>
+              )
+            })}
+          </div>
+          <p className="mt-3 text-xs text-muted-foreground">
+            Ahora mismo el descuento se ve en{' '}
+            <span className="font-semibold text-foreground">
+              {promoWhere === 'main' ? 'la web principal (dronesur.es)' : 'dronesur.es/ual'}
+            </span>
+            .{' '}
+            {settingsSaving ? 'Guardando…' : settingsSaved ? 'Guardado ✓' : ''}
+          </p>
         </div>
         {settingsError && <p className="mt-2 text-sm text-destructive">{settingsError}</p>}
       {/* Panel: Texto del banner de descuento */}
@@ -659,7 +676,7 @@ export default function AdminPage() {
         <h3 className="text-lg font-bold">Texto de la casilla (formulario de presupuesto)</h3>
         <p className="text-sm text-muted-foreground">
           Es el cuadro con la casilla que sale dentro del formulario de presupuesto («Aplicar mi 15% de
-          descuento de bienvenida…»). Se muestra u oculta con el interruptor de arriba; aquí solo cambias sus textos.
+          descuento de bienvenida…»). Sale en la misma web que el banner (la que elijas arriba); aquí solo cambias sus textos.
         </p>
 
         {/* Textos */}
@@ -718,17 +735,15 @@ export default function AdminPage() {
       </div>
 
 
-      </AdminAccordion>
 
-      {/* 3 · SECCIÓN DE OPORTUNIDAD (debajo del banner de descuento) */}
-      <AdminAccordion
-        id="admin-oportunidad"
-        n={3}
-        title={'Sección de oportunidad'}
-        desc={'Una sección debajo del banner de descuento: un texto, un botón y, si quieres, un carrusel pequeño de fotos con ideas de para qué aprovechar la oferta. Sirve para explicar el descuento de ahora o el de mañana.'}
-        open={openSection === 'admin-oportunidad'}
-        onToggle={() => toggleSection('admin-oportunidad')}
-      >
+        {/* Sección de oportunidad: dentro del descuento, activable y desactivable */}
+        <div className="mt-12 border-t border-border pt-8">
+          <h3 className="text-lg font-bold">Sección de oportunidad (opcional)</h3>
+          <p className="text-sm text-muted-foreground">
+            Una sección debajo del banner de descuento: un texto, un botón y, si quieres, un carrusel pequeño de fotos
+            con ideas de para qué aprovechar la oferta. Sirve para explicar el descuento de ahora o el de mañana. Sale
+            en la misma web que el descuento.
+          </p>
         <p className="mt-3 rounded-xl border border-border bg-card px-4 py-3 text-xs text-muted-foreground">
           Esta sección empieza <span className="font-semibold text-foreground">oculta</span>. Prepara los textos y las
           fotos de abajo y, cuando esté lista, marca la casilla para que se vea en la web.
@@ -839,15 +854,16 @@ export default function AdminPage() {
         </div>
 
         <MediaManager password={pass} only="showcase" />
+        </div>
       </AdminAccordion>
 
       {/* 4 · SERVICIOS (categorías, fotos y vídeos) */}
       <AdminAccordion
         id="admin-servicios"
-        n={4}
+        n={3}
         title={'Servicios'}
         desc={'Las categorías de servicios de la web, con sus fotos, vídeos, álbumes, precios y textos. Siempre visibles.'}
-        open={openSection === 'admin-servicios'}
+        open={isOpen('admin-servicios')}
         onToggle={() => toggleSection('admin-servicios')}
       >
         <MediaManager password={pass} only="categories" />
@@ -856,10 +872,10 @@ export default function AdminPage() {
       {/* 5 · SOBRE NOSOTROS */}
       <AdminAccordion
         id="admin-sobre"
-        n={5}
+        n={4}
         title={'Sobre Nosotros'}
         desc={'Textos y fotos de la sección «Sobre Dronesur».'}
-        open={openSection === 'admin-sobre'}
+        open={isOpen('admin-sobre')}
         onToggle={() => toggleSection('admin-sobre')}
       >
         {visibilityToggle('about', 'Sobre Nosotros')}
@@ -869,10 +885,10 @@ export default function AdminPage() {
       {/* 6 · SOBRE EL PILOTO */}
       <AdminAccordion
         id="admin-piloto"
-        n={6}
+        n={5}
         title={'Sobre el piloto'}
         desc={'Textos y foto de la sección del piloto.'}
-        open={openSection === 'admin-piloto'}
+        open={isOpen('admin-piloto')}
         onToggle={() => toggleSection('admin-piloto')}
       >
         {visibilityToggle('pilot', 'Sobre el piloto')}
@@ -882,10 +898,10 @@ export default function AdminPage() {
       {/* 6 · ZONAS DE COBERTURA */}
       <AdminAccordion
         id="admin-cobertura"
-        n={7}
+        n={6}
         title={'Zonas de cobertura'}
         desc={'La sección de zonas donde trabajas y las páginas propias de cada ciudad.'}
-        open={openSection === 'admin-cobertura'}
+        open={isOpen('admin-cobertura')}
         onToggle={() => toggleSection('admin-cobertura')}
       >
         {visibilityToggle('coverage', 'Zonas de cobertura')}
@@ -895,10 +911,10 @@ export default function AdminPage() {
       {/* 7 · SECCIÓN LEGAL */}
       <AdminAccordion
         id="admin-legal"
-        n={8}
+        n={7}
         title={'Sección legal'}
         desc={'Información legal sobre el uso de drones. El texto es fijo: aquí solo se muestra u oculta.'}
-        open={openSection === 'admin-legal'}
+        open={isOpen('admin-legal')}
         onToggle={() => toggleSection('admin-legal')}
       >
         {visibilityToggle('legal', 'Sección legal')}
@@ -907,10 +923,10 @@ export default function AdminPage() {
       {/* 8 · GARANTÍA LEGAL */}
       <AdminAccordion
         id="admin-garantia"
-        n={9}
+        n={8}
         title={'Garantía legal'}
         desc={'La banda dorada de garantía: cambia aquí su título y su texto, o muéstrala u ocúltala.'}
-        open={openSection === 'admin-garantia'}
+        open={isOpen('admin-garantia')}
         onToggle={() => toggleSection('admin-garantia')}
       >
         {visibilityToggle('guarantee', 'Garantía legal')}
@@ -920,10 +936,10 @@ export default function AdminPage() {
       {/* 9 · RESEÑAS */}
       <AdminAccordion
         id="admin-resenas"
-        n={10}
+        n={9}
         title={'Reseñas de clientes'}
         desc={'Opiniones que se ven en la web: añade, edita, aprueba o borra, y controla el límite que puede enviar el público.'}
-        open={openSection === 'admin-resenas'}
+        open={isOpen('admin-resenas')}
         onToggle={() => toggleSection('admin-resenas')}
       >
         {visibilityToggle('reviews', 'Reseñas de clientes')}
@@ -1124,10 +1140,10 @@ export default function AdminPage() {
       {/* 10 · CONTACTO (solicitudes de presupuesto) */}
       <AdminAccordion
         id="admin-contacto"
-        n={11}
+        n={10}
         title={'Contacto'}
         desc={'Los formularios de contacto y presupuesto que llegan desde la web. Siempre visible.'}
-        open={openSection === 'admin-contacto'}
+        open={isOpen('admin-contacto')}
         onToggle={() => toggleSection('admin-contacto')}
       >
         <QuotesPanel password={pass} />
@@ -1136,10 +1152,10 @@ export default function AdminPage() {
       {/* 11 · VISITAS (por provincia) */}
       <AdminAccordion
         id="admin-visitas"
-        n={12}
+        n={11}
         title={'Visitas'}
         desc={'Quién entra a la web, agrupado por provincia (solo quien acepta las cookies de estadísticas).'}
-        open={openSection === 'admin-visitas'}
+        open={isOpen('admin-visitas')}
         onToggle={() => toggleSection('admin-visitas')}
       >
         <VisitsPanel password={pass} />
@@ -1148,10 +1164,10 @@ export default function AdminPage() {
       {/* 12 · CARTELES Y ENLACES (dronesur.es/cartel1...) */}
       <AdminAccordion
         id="admin-enlaces"
-        n={13}
+        n={12}
         title={'Carteles y enlaces'}
         desc={'Direcciones cortas para carteles, tarjetas y QR, con su contador de aperturas. Siempre visible.'}
-        open={openSection === 'admin-enlaces'}
+        open={isOpen('admin-enlaces')}
         onToggle={() => toggleSection('admin-enlaces')}
       >
         <LinksPanel password={pass} />
