@@ -70,42 +70,114 @@ function buildGallery(allMedia: MediaItem[], allAlbums: Album[], slug: string) {
   }
 }
 
-// Vídeo de un álbum. Se pide la copia Full HD que prepara Cloudinary; si en STALL_MS no ha empezado a llegar
-// (Cloudinary aún la está preparando y la petición se queda esperando sin dar error), o si da error, se cambia
-// al archivo original, que Cloudinary sirve al momento. Sin esto el vídeo se quedaba cargando más de un minuto.
+// ¿El dispositivo es táctil (móvil o tableta)? null hasta que se sabe: así el servidor y el navegador pintan lo mismo
+// al principio y no hay avisos de hidratación.
+function useCoarsePointer(): boolean | null {
+  const [coarse, setCoarse] = useState<boolean | null>(null)
+  useEffect(() => {
+    setCoarse(window.matchMedia('(pointer: coarse)').matches)
+  }, [])
+  return coarse
+}
+
+type FullscreenVideo = HTMLVideoElement & { webkitEnterFullscreen?: () => void; webkitDisplayingFullscreen?: boolean }
+type LockableOrientation = { lock?: (o: string) => Promise<void>; unlock?: () => void }
+
+// Pasa el vídeo a pantalla completa (como YouTube en el móvil). Si el vídeo es horizontal, intenta además girar la
+// pantalla a horizontal; en iPhone el sistema no deja forzar el giro, pero el reproductor ya sale a pantalla completa.
+function enterFullscreen(v: FullscreenVideo) {
+  try {
+    if (document.fullscreenElement || v.webkitDisplayingFullscreen) return
+    if (v.requestFullscreen) {
+      void v
+        .requestFullscreen()
+        .then(() => {
+          if (v.videoWidth >= v.videoHeight) void (screen.orientation as unknown as LockableOrientation).lock?.('landscape')?.catch(() => {})
+        })
+        .catch(() => {})
+    } else {
+      v.webkitEnterFullscreen?.() // iPhone y iPad
+    }
+  } catch {
+    // Si el navegador no lo permite, el vídeo se queda en su sitio.
+  }
+}
+
+// Vídeo de un álbum.
+// · Ordenador: sin franjas negras (la ventana toma la forma del vídeo), empieza solo y sin sonido.
+// · Móvil/tableta: se ve la miniatura y, al darle a reproducir, pasa a pantalla completa.
+// Se pide la copia Full HD que prepara Cloudinary; si en STALL_MS no ha empezado a llegar (Cloudinary aún la está
+// preparando y la petición se queda esperando sin dar error), o si da error, se cambia al archivo original, que
+// Cloudinary sirve al momento. Sin esto el vídeo se quedaba cargando más de un minuto.
 const STALL_MS = 6000
 
 function AlbumVideo({ url }: { url: string }) {
   const transformed = albumVideoUrl(url)
   const canFallback = transformed !== url
+  const coarse = useCoarsePointer()
   const [useOriginal, setUseOriginal] = useState(false)
   const started = useRef(false)
+  const autoTried = useRef(false)
+  const ref = useRef<HTMLVideoElement>(null)
+
+  const fallBack = () => {
+    if (useOriginal || !canFallback) return
+    autoTried.current = false
+    setUseOriginal(true)
+  }
 
   useEffect(() => {
     if (useOriginal || !canFallback) return
     const timer = setTimeout(() => {
-      if (!started.current) setUseOriginal(true)
+      if (!started.current) fallBack()
     }, STALL_MS)
     return () => clearTimeout(timer)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [useOriginal, canFallback])
+
+  // Ordenador: empieza solo (sin sonido) en cuanto puede.
+  const autoPlay = () => {
+    const v = ref.current
+    if (coarse !== false || !v || !v.paused || autoTried.current) return
+    autoTried.current = true
+    void v.play().catch(() => {})
+  }
+  useEffect(() => {
+    if (coarse === false && (ref.current?.readyState ?? 0) >= 3) autoPlay()
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [coarse])
+
+  // Al salir de pantalla completa se libera el giro de pantalla.
+  useEffect(() => {
+    const onChange = () => {
+      if (!document.fullscreenElement) (screen.orientation as unknown as LockableOrientation).unlock?.()
+    }
+    document.addEventListener('fullscreenchange', onChange)
+    return () => document.removeEventListener('fullscreenchange', onChange)
+  }, [])
 
   return (
     <video
+      ref={ref}
       src={useOriginal ? url : transformed}
       poster={videoPosterUrl(url, 1280)}
+      onLoadedMetadata={() => {
+        started.current = true
+      }}
       onLoadedData={() => {
         started.current = true
       }}
-      onError={() => {
-        if (!useOriginal && canFallback) setUseOriginal(true)
+      onCanPlay={autoPlay}
+      onPlay={(e) => {
+        if (coarse) enterFullscreen(e.currentTarget)
       }}
-      className="h-full w-full object-contain"
+      onError={fallBack}
+      className="block max-h-[78vh] w-auto max-w-full"
       controls
-      autoPlay
-      muted
-      loop
-      playsInline
-      preload="auto"
+      muted={coarse === false}
+      loop={coarse === false}
+      playsInline={coarse === false}
+      preload={coarse ? 'metadata' : 'auto'}
     />
   )
 }
@@ -131,6 +203,8 @@ export function CategoryDetail({
   )
   const { custom, looseItems, albums, mediaByAlbum } = gallery
   const [selectedFolderId, setSelectedFolderId] = useState<string | null>(null)
+  const stripRef = useRef<HTMLDivElement>(null)
+  const touchX = useRef<number | null>(null)
 
   // La descripción de una foto en el idioma de la página (la del otro idioma si falta).
   const altOf = (item: GalleryItem) => (lang === 'en' ? item.altEn || item.alt || '' : item.alt || '')
@@ -160,6 +234,35 @@ export function CategoryDetail({
   const next = () => setIndex((i) => (i + 1) % items.length)
   const prev = () => setIndex((i) => (i - 1 + items.length) % items.length)
 
+  // La miniatura de lo que se está viendo se centra sola en la tira de abajo (solo en horizontal: la página no se mueve).
+  useEffect(() => {
+    const strip = stripRef.current
+    const btn = strip?.querySelector<HTMLElement>('[data-active="true"]')
+    if (!strip || !btn) return
+    strip.scrollTo({ left: btn.offsetLeft - (strip.clientWidth - btn.clientWidth) / 2, behavior: 'smooth' })
+  }, [index, selectedFolderId])
+
+  // Flechas a los lados del visor (si hay más de un elemento).
+  const arrows =
+    items.length > 1 ? (
+      <>
+        <button
+          onClick={prev}
+          className="absolute left-3 top-1/2 z-10 -translate-y-1/2 rounded-full border border-white/30 bg-black/40 p-2 text-white backdrop-blur-sm transition hover:bg-black/70"
+          aria-label={t('hero.prev')}
+        >
+          <ChevronLeft className="h-5 w-5" />
+        </button>
+        <button
+          onClick={next}
+          className="absolute right-3 top-1/2 z-10 -translate-y-1/2 rounded-full border border-white/30 bg-black/40 p-2 text-white backdrop-blur-sm transition hover:bg-black/70"
+          aria-label={t('hero.next')}
+        >
+          <ChevronRight className="h-5 w-5" />
+        </button>
+      </>
+    ) : null
+
   // Los puntos con «tick»: primero los «de siempre» que estén marcados en el admin y después los propios
   // de la categoría. Por defecto no hay ninguno marcado.
   const ownIncludes = category.includes ? (lang === 'en' ? category.includes.en : category.includes.es) : []
@@ -170,7 +273,7 @@ export function CategoryDetail({
   ]
 
   return (
-    <main className="mx-auto max-w-6xl px-4 pb-20 pt-24 sm:px-6 lg:px-8">
+    <main className="mx-auto max-w-7xl px-4 pb-20 pt-24 sm:px-6 lg:px-8">
       <Link
         href={localePath('/#servicios')}
         className="inline-flex items-center gap-2 text-sm font-medium text-muted-foreground transition hover:text-gold"
@@ -179,16 +282,16 @@ export function CategoryDetail({
         {t('cat.back')}
       </Link>
 
-      <div className="mt-6 grid gap-10 lg:grid-cols-2">
-        {/* Gallery */}
-        <div>
+      <div className="mt-6 flex flex-col gap-10">
+        {/* Galería: en móvil va primero; en ordenador va debajo del texto y a todo el ancho */}
+        <div className="order-1 lg:order-2">
           <h2 className="mb-3 text-sm font-semibold uppercase tracking-wider text-muted-foreground">
             {t('cat.gallery')}
           </h2>
 
           {/* Carpetas (álbumes): solo aparecen si has creado alguna desde el admin */}
           {hasFolders && (
-            <div className="mb-5 grid grid-cols-2 gap-3 sm:grid-cols-3">
+            <div className="mb-5 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5">
               {folders.map((f) => {
                 const coverItem = f.items[0]
                 const cover = coverItem ? previewOf(coverItem) : null
@@ -247,49 +350,57 @@ export function CategoryDetail({
             </div>
           ) : (
             <>
-              <div className="relative aspect-[4/3] overflow-hidden rounded-2xl border border-border bg-black">
-                {current.type === 'video' ? (
-                  <AlbumVideo key={current.id} url={current.url} />
-                ) : current.type === 'panorama' ? (
-                  <div key={current.id} className="absolute inset-0">
-                    <PanoramaViewer url={current.url} />
-                  </div>
-                ) : current.type === 'model3d' ? (
-                  <div key={current.id} className="absolute inset-0">
-                    <Model3DViewer url={current.url} label={tl(category.title)} />
-                  </div>
-                ) : current.type === 'embed' ? (
-                  <div key={current.id} className="absolute inset-0">
-                    <EmbedViewer url={current.url} label={tl(category.title)} />
-                  </div>
-                ) : (
-                  <img
-                    key={current.id}
-                    src={photoUrl(current.url) || '/placeholder.svg'}
-                    alt={altOf(current) || `${tl(category.title)} ${index + 1}`}
-                    className="h-full w-full object-cover"
-                  />
-                )}
-
-                {items.length > 1 && (
-                  <>
-                    <button
-                      onClick={prev}
-                      className="absolute left-3 top-1/2 -translate-y-1/2 rounded-full border border-white/30 bg-black/40 p-2 text-white backdrop-blur-sm transition hover:bg-black/70"
-                      aria-label={t('hero.prev')}
-                    >
-                      <ChevronLeft className="h-5 w-5" />
-                    </button>
-                    <button
-                      onClick={next}
-                      className="absolute right-3 top-1/2 -translate-y-1/2 rounded-full border border-white/30 bg-black/40 p-2 text-white backdrop-blur-sm transition hover:bg-black/70"
-                      aria-label={t('hero.next')}
-                    >
-                      <ChevronRight className="h-5 w-5" />
-                    </button>
-                  </>
-                )}
-              </div>
+              {current.type === 'video' || current.type === 'image' ? (
+                // Fotos y vídeos: la ventana toma la forma del propio archivo (sin franjas negras ni recortes).
+                <div
+                  key={current.id}
+                  className="relative mx-auto w-fit max-w-full overflow-hidden rounded-2xl border border-border"
+                  onTouchStart={
+                    current.type === 'image' ? (e) => void (touchX.current = e.touches[0]?.clientX ?? null) : undefined
+                  }
+                  onTouchEnd={
+                    current.type === 'image'
+                      ? (e) => {
+                          const start = touchX.current
+                          touchX.current = null
+                          const end = e.changedTouches[0]?.clientX
+                          if (start === null || end === undefined || items.length < 2) return
+                          if (end - start < -50) next()
+                          else if (end - start > 50) prev()
+                        }
+                      : undefined
+                  }
+                >
+                  {current.type === 'video' ? (
+                    <AlbumVideo url={current.url} />
+                  ) : (
+                    <img
+                      src={photoUrl(current.url, 2000) || '/placeholder.svg'}
+                      alt={altOf(current) || `${tl(category.title)} ${index + 1}`}
+                      className="block max-h-[78vh] w-auto max-w-full"
+                    />
+                  )}
+                  {arrows}
+                </div>
+              ) : (
+                // 360°, 3D e interactivos: necesitan una ventana de tamaño fijo para poder girar y acercar.
+                <div className="relative aspect-video max-h-[78vh] w-full overflow-hidden rounded-2xl border border-border bg-black">
+                  {current.type === 'panorama' ? (
+                    <div key={current.id} className="absolute inset-0">
+                      <PanoramaViewer url={current.url} />
+                    </div>
+                  ) : current.type === 'model3d' ? (
+                    <div key={current.id} className="absolute inset-0">
+                      <Model3DViewer url={current.url} label={tl(category.title)} />
+                    </div>
+                  ) : (
+                    <div key={current.id} className="absolute inset-0">
+                      <EmbedViewer url={current.url} label={tl(category.title)} />
+                    </div>
+                  )}
+                  {arrows}
+                </div>
+              )}
 
               {(current.type === 'panorama' || current.type === 'model3d') && (
                 <p className="mt-2 text-center text-xs text-muted-foreground">
@@ -303,16 +414,18 @@ export function CategoryDetail({
                 </p>
               )}
 
+              {/* Tira de miniaturas deslizable, como la galería del iPhone */}
               {items.length > 1 && (
-                <div className="mt-3 grid grid-cols-3 gap-3 sm:grid-cols-4">
+                <div ref={stripRef} className="relative mt-3 flex snap-x gap-3 overflow-x-auto pb-2">
                   {items.map((item, i) => {
                     const thumb = previewOf(item)
                     return (
                       <button
                         key={item.id}
+                        data-active={i === index}
                         onClick={() => setIndex(i)}
-                        className={`relative aspect-video overflow-hidden rounded-lg border-2 bg-muted transition ${
-                          i === index ? 'border-[var(--gold)]' : 'border-transparent opacity-70'
+                        className={`relative aspect-video h-16 shrink-0 snap-start overflow-hidden rounded-lg border-2 bg-muted transition sm:h-20 lg:h-24 ${
+                          i === index ? 'border-[var(--gold)]' : 'border-transparent opacity-70 hover:opacity-100'
                         }`}
                         aria-label={`${kindLabel(item.type, es)} ${i + 1}`}
                       >
@@ -327,7 +440,7 @@ export function CategoryDetail({
                         )}
                         {item.type === 'video' && (
                           <span className="absolute inset-0 flex items-center justify-center bg-black/30">
-                            <Play className="h-6 w-6 fill-white text-white" />
+                            <Play className="h-5 w-5 fill-white text-white" />
                           </span>
                         )}
                         {item.type === 'panorama' && (
@@ -338,7 +451,7 @@ export function CategoryDetail({
                         )}
                         {(item.type === 'model3d' || item.type === 'embed') && (
                           <span className="absolute inset-0 flex flex-col items-center justify-center gap-1 bg-black/40 text-white">
-                            <Box className="h-6 w-6" />
+                            <Box className="h-5 w-5" />
                             <span className="text-[10px] font-bold">
                               {item.type === 'model3d' ? '3D' : es ? 'Interactivo' : 'Interactive'}
                             </span>
@@ -354,7 +467,7 @@ export function CategoryDetail({
         </div>
 
         {/* Info */}
-        <div>
+        <div className="order-2 lg:order-1 lg:max-w-3xl">
           {/* Insignia de precio: solo si has puesto uno en el admin. */}
           {tl(category.price).trim() && (
             <span className="inline-block rounded-full bg-[var(--gold)] px-4 py-1.5 text-sm font-bold text-[var(--gold-foreground)]">

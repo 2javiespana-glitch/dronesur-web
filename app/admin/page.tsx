@@ -1,6 +1,6 @@
 'use client'
 
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { ArrowLeft, Lock, LogOut, Pencil, Plus, Star, Trash2 } from 'lucide-react'
@@ -11,6 +11,7 @@ import { QuotesPanel } from '@/components/quotes-panel'
 import { VisitsPanel } from '@/components/visits-panel'
 import { LinksPanel } from '@/components/links-panel'
 import { MediaManager } from '@/components/media-manager'
+import { AdminAccordion } from '@/components/admin-accordion'
 import {
   DEFAULT_QUOTE_DISCOUNT,
   FALLBACK_DISCOUNT_MESSAGE,
@@ -41,6 +42,9 @@ export default function AdminPage() {
   const router = useRouter()
   const [reviews, setReviews] = useState<Review[]>([])
   const [reviewsError, setReviewsError] = useState('')
+  // Apartado del admin que está abierto (solo uno a la vez; null = todos cerrados).
+  const [openSection, setOpenSection] = useState<string | null>(null)
+  const toggleSection = (id: string) => setOpenSection((cur) => (cur === id ? null : id))
 
   const loadReviews = () => {
     fetch('/api/reviews', { cache: 'no-store', headers: { 'x-admin-password': pass } })
@@ -354,24 +358,6 @@ export default function AdminPage() {
     </label>
   )
 
-  // Cabecera de cada sección del admin, con el mismo orden que la página principal.
-  // El título va dentro de una franja de color que ocupa todo el ancho de la pantalla,
-  // para que se note bien el salto de una sección a otra.
-  const sectionHead = (n: number, title: string, desc: string) => (
-    <>
-      <div className="relative ml-[calc(50%-50vw)] w-screen bg-[var(--gold)] text-[var(--gold-foreground)] shadow-md">
-        <div className="mx-auto flex max-w-4xl items-center gap-3 px-4 py-4 sm:px-6">
-          <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[var(--gold-foreground)] text-base font-bold text-[var(--gold)]">
-            {n}
-          </span>
-          <h2 className="text-2xl font-extrabold">{title}</h2>
-        </div>
-      </div>
-      <p className="mt-4 text-sm text-muted-foreground">{desc}</p>
-    </>
-  )
-  const sectionClass = 'mt-14 scroll-mt-20'
-
   const INDEX: { id: string; label: string }[] = [
     { id: 'admin-inicio', label: 'Inicio' },
     { id: 'admin-descuento', label: 'Descuento' },
@@ -387,6 +373,14 @@ export default function AdminPage() {
     { id: 'admin-visitas', label: 'Visitas' },
     { id: 'admin-enlaces', label: 'Carteles' },
   ]
+
+  // Si entras con una dirección tipo /admin#admin-visitas, ese apartado se abre solo.
+  useEffect(() => {
+    if (!authed) return
+    const hash = window.location.hash.slice(1)
+    if (INDEX.some((i) => i.id === hash)) setOpenSection(hash)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [authed])
 
   if (!authed) {
     return (
@@ -456,36 +450,36 @@ export default function AdminPage() {
       </div>
 
 
-      {/* Índice: mismo orden que la página principal */}
-      <nav
-        aria-label="Secciones del admin"
-        className="sticky top-0 z-20 -mx-4 mt-6 flex gap-2 overflow-x-auto border-b border-border bg-background/95 px-4 py-3 backdrop-blur sm:-mx-6 sm:px-6"
-      >
-        {INDEX.map((i, idx) => (
-          <a
-            key={i.id}
-            href={`#${i.id}`}
-            className="shrink-0 rounded-full border border-border px-3 py-1.5 text-xs font-semibold transition hover:border-[var(--gold)] hover:text-gold"
-          >
-            {idx + 1}. {i.label}
-          </a>
-        ))}
-      </nav>
-      <p className="mt-3 text-xs text-muted-foreground">
-        Las secciones van en el mismo orden que la página principal. Cada una tiene su casilla para mostrarla u
-        ocultarla en la web.
+      <p className="mt-6 text-sm text-muted-foreground">
+        Toca un apartado para abrirlo. Van en el mismo orden que la página principal, y cada uno tiene su casilla para
+        mostrarlo u ocultarlo en la web.
       </p>
 
+      {/* Lista de apartados desplegables */}
+      <div className="mt-4 overflow-hidden rounded-2xl border border-border bg-card">
+
       {/* 1 · INICIO (carrusel + música) */}
-      <section id="admin-inicio" className={sectionClass}>
-        {sectionHead(1, 'Inicio', 'Lo primero que se ve al abrir la web: el carrusel de vídeos y su música. Siempre visible.')}
+      <AdminAccordion
+        id="admin-inicio"
+        n={1}
+        title={'Inicio'}
+        desc={'Lo primero que se ve al abrir la web: el carrusel de vídeos y su música. Siempre visible.'}
+        open={openSection === 'admin-inicio'}
+        onToggle={() => toggleSection('admin-inicio')}
+      >
         <MediaManager password={pass} only="hero" />
         <ContentPanel password={pass} show={['music']} />
-      </section>
+      </AdminAccordion>
 
       {/* 2 · BANNER DE BIENVENIDA / DESCUENTO */}
-      <section id="admin-descuento" className={sectionClass}>
-        {sectionHead(2, 'Banner de bienvenida y descuento', 'Un solo interruptor activa o desactiva a la vez el banner de debajo del carrusel y la casilla de descuento del formulario de presupuesto. Abajo editas el texto de cada uno.')}
+      <AdminAccordion
+        id="admin-descuento"
+        n={2}
+        title={'Banner de bienvenida y descuento'}
+        desc={'Un solo interruptor activa o desactiva a la vez el banner de debajo del carrusel y la casilla de descuento del formulario de presupuesto. Abajo editas el texto de cada uno.'}
+        open={openSection === 'admin-descuento'}
+        onToggle={() => toggleSection('admin-descuento')}
+      >
         {/* Interruptor ÚNICO: activa/desactiva a la vez el banner y la casilla del formulario */}
         <div className="mt-4 flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-border bg-card p-5">
           <div className="min-w-0 flex-1">
@@ -724,11 +718,17 @@ export default function AdminPage() {
       </div>
 
 
-      </section>
+      </AdminAccordion>
 
       {/* 3 · SECCIÓN DE OPORTUNIDAD (debajo del banner de descuento) */}
-      <section id="admin-oportunidad" className={sectionClass}>
-        {sectionHead(3, 'Sección de oportunidad', 'Una sección debajo del banner de descuento: un texto, un botón y, si quieres, un carrusel pequeño de fotos con ideas de para qué aprovechar la oferta. Sirve para explicar el descuento de ahora o el de mañana.')}
+      <AdminAccordion
+        id="admin-oportunidad"
+        n={3}
+        title={'Sección de oportunidad'}
+        desc={'Una sección debajo del banner de descuento: un texto, un botón y, si quieres, un carrusel pequeño de fotos con ideas de para qué aprovechar la oferta. Sirve para explicar el descuento de ahora o el de mañana.'}
+        open={openSection === 'admin-oportunidad'}
+        onToggle={() => toggleSection('admin-oportunidad')}
+      >
         <p className="mt-3 rounded-xl border border-border bg-card px-4 py-3 text-xs text-muted-foreground">
           Esta sección empieza <span className="font-semibold text-foreground">oculta</span>. Prepara los textos y las
           fotos de abajo y, cuando esté lista, marca la casilla para que se vea en la web.
@@ -839,51 +839,93 @@ export default function AdminPage() {
         </div>
 
         <MediaManager password={pass} only="showcase" />
-      </section>
+      </AdminAccordion>
 
       {/* 4 · SERVICIOS (categorías, fotos y vídeos) */}
-      <section id="admin-servicios" className={sectionClass}>
-        {sectionHead(4, 'Servicios', 'Las categorías de servicios de la web, con sus fotos, vídeos, álbumes, precios y textos. Siempre visibles.')}
+      <AdminAccordion
+        id="admin-servicios"
+        n={4}
+        title={'Servicios'}
+        desc={'Las categorías de servicios de la web, con sus fotos, vídeos, álbumes, precios y textos. Siempre visibles.'}
+        open={openSection === 'admin-servicios'}
+        onToggle={() => toggleSection('admin-servicios')}
+      >
         <MediaManager password={pass} only="categories" />
-      </section>
+      </AdminAccordion>
 
       {/* 5 · SOBRE NOSOTROS */}
-      <section id="admin-sobre" className={sectionClass}>
-        {sectionHead(5, 'Sobre Nosotros', 'Textos y fotos de la sección «Sobre Dronesur».')}
+      <AdminAccordion
+        id="admin-sobre"
+        n={5}
+        title={'Sobre Nosotros'}
+        desc={'Textos y fotos de la sección «Sobre Dronesur».'}
+        open={openSection === 'admin-sobre'}
+        onToggle={() => toggleSection('admin-sobre')}
+      >
         {visibilityToggle('about', 'Sobre Nosotros')}
         <ContentPanel password={pass} show={['about']} />
-      </section>
+      </AdminAccordion>
 
       {/* 6 · SOBRE EL PILOTO */}
-      <section id="admin-piloto" className={sectionClass}>
-        {sectionHead(6, 'Sobre el piloto', 'Textos y foto de la sección del piloto.')}
+      <AdminAccordion
+        id="admin-piloto"
+        n={6}
+        title={'Sobre el piloto'}
+        desc={'Textos y foto de la sección del piloto.'}
+        open={openSection === 'admin-piloto'}
+        onToggle={() => toggleSection('admin-piloto')}
+      >
         {visibilityToggle('pilot', 'Sobre el piloto')}
         <ContentPanel password={pass} show={['pilot']} />
-      </section>
+      </AdminAccordion>
 
       {/* 6 · ZONAS DE COBERTURA */}
-      <section id="admin-cobertura" className={sectionClass}>
-        {sectionHead(7, 'Zonas de cobertura', 'La sección de zonas donde trabajas y las páginas propias de cada ciudad.')}
+      <AdminAccordion
+        id="admin-cobertura"
+        n={7}
+        title={'Zonas de cobertura'}
+        desc={'La sección de zonas donde trabajas y las páginas propias de cada ciudad.'}
+        open={openSection === 'admin-cobertura'}
+        onToggle={() => toggleSection('admin-cobertura')}
+      >
         {visibilityToggle('coverage', 'Zonas de cobertura')}
         <ContentPanel password={pass} show={['cities']} />
-      </section>
+      </AdminAccordion>
 
       {/* 7 · SECCIÓN LEGAL */}
-      <section id="admin-legal" className={sectionClass}>
-        {sectionHead(8, 'Sección legal', 'Información legal sobre el uso de drones. El texto es fijo: aquí solo se muestra u oculta.')}
+      <AdminAccordion
+        id="admin-legal"
+        n={8}
+        title={'Sección legal'}
+        desc={'Información legal sobre el uso de drones. El texto es fijo: aquí solo se muestra u oculta.'}
+        open={openSection === 'admin-legal'}
+        onToggle={() => toggleSection('admin-legal')}
+      >
         {visibilityToggle('legal', 'Sección legal')}
-      </section>
+      </AdminAccordion>
 
       {/* 8 · GARANTÍA LEGAL */}
-      <section id="admin-garantia" className={sectionClass}>
-        {sectionHead(9, 'Garantía legal', 'La banda dorada de garantía: cambia aquí su título y su texto, o muéstrala u ocúltala.')}
+      <AdminAccordion
+        id="admin-garantia"
+        n={9}
+        title={'Garantía legal'}
+        desc={'La banda dorada de garantía: cambia aquí su título y su texto, o muéstrala u ocúltala.'}
+        open={openSection === 'admin-garantia'}
+        onToggle={() => toggleSection('admin-garantia')}
+      >
         {visibilityToggle('guarantee', 'Garantía legal')}
         <ContentPanel password={pass} show={['guarantee']} />
-      </section>
+      </AdminAccordion>
 
       {/* 9 · RESEÑAS */}
-      <section id="admin-resenas" className={sectionClass}>
-        {sectionHead(10, 'Reseñas de clientes', 'Opiniones que se ven en la web: añade, edita, aprueba o borra, y controla el límite que puede enviar el público.')}
+      <AdminAccordion
+        id="admin-resenas"
+        n={10}
+        title={'Reseñas de clientes'}
+        desc={'Opiniones que se ven en la web: añade, edita, aprueba o borra, y controla el límite que puede enviar el público.'}
+        open={openSection === 'admin-resenas'}
+        onToggle={() => toggleSection('admin-resenas')}
+      >
         {visibilityToggle('reviews', 'Reseñas de clientes')}
       <div className="mt-6">
         {!showForm && (
@@ -1077,25 +1119,44 @@ export default function AdminPage() {
 
 
         <ReviewLimitsPanel password={pass} />
-      </section>
+      </AdminAccordion>
 
       {/* 10 · CONTACTO (solicitudes de presupuesto) */}
-      <section id="admin-contacto" className={sectionClass}>
-        {sectionHead(11, 'Contacto', 'Los formularios de contacto y presupuesto que llegan desde la web. Siempre visible.')}
+      <AdminAccordion
+        id="admin-contacto"
+        n={11}
+        title={'Contacto'}
+        desc={'Los formularios de contacto y presupuesto que llegan desde la web. Siempre visible.'}
+        open={openSection === 'admin-contacto'}
+        onToggle={() => toggleSection('admin-contacto')}
+      >
         <QuotesPanel password={pass} />
-      </section>
+      </AdminAccordion>
 
       {/* 11 · VISITAS (por provincia) */}
-      <section id="admin-visitas" className={sectionClass}>
-        {sectionHead(12, 'Visitas', 'Quién entra a la web, agrupado por provincia (solo quien acepta las cookies de estadísticas).')}
+      <AdminAccordion
+        id="admin-visitas"
+        n={12}
+        title={'Visitas'}
+        desc={'Quién entra a la web, agrupado por provincia (solo quien acepta las cookies de estadísticas).'}
+        open={openSection === 'admin-visitas'}
+        onToggle={() => toggleSection('admin-visitas')}
+      >
         <VisitsPanel password={pass} />
-      </section>
+      </AdminAccordion>
 
       {/* 12 · CARTELES Y ENLACES (dronesur.es/cartel1...) */}
-      <section id="admin-enlaces" className={sectionClass}>
-        {sectionHead(13, 'Carteles y enlaces', 'Direcciones cortas para carteles, tarjetas y QR, con su contador de aperturas. Siempre visible.')}
+      <AdminAccordion
+        id="admin-enlaces"
+        n={13}
+        title={'Carteles y enlaces'}
+        desc={'Direcciones cortas para carteles, tarjetas y QR, con su contador de aperturas. Siempre visible.'}
+        open={openSection === 'admin-enlaces'}
+        onToggle={() => toggleSection('admin-enlaces')}
+      >
         <LinksPanel password={pass} />
-      </section>
+      </AdminAccordion>
+      </div>
     </main>
     </div>
   )

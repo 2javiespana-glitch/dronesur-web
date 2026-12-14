@@ -1056,8 +1056,85 @@ export function MediaManager({
     overRef.current = null
     setDragId(null)
     setOverId(null)
-    if (drop && from && to && from !== to) moveHero(from, to, openSlug === SHOWCASE ? SHOWCASE : HERO)
+    if (drop && from && to && from !== to) {
+      // La categoría es la del propio elemento (carrusel, escaparate o cualquier categoría de servicios).
+      const category = media.find((m) => m.id === from)?.category ?? (openSlug === SHOWCASE ? SHOWCASE : HERO)
+      moveHero(from, to, category)
+    }
   }
+
+  // Misma «tanda»: las fotos y vídeos sueltos de una categoría, o los de un mismo álbum. No se pueden mezclar.
+  const sameGroup = (a: MediaItem, b: MediaItem) => a.category === b.category && (a.albumId ?? '') === (b.albumId ?? '')
+
+  // Fila de orden de las fotos/vídeos de una categoría o álbum: agarre para arrastrar (con el dedo o el ratón)
+  // y flechitas para moverlo un puesto. `group` son los elementos de esa misma tanda, en su orden actual.
+  const reorderBar = (item: MediaItem, group: MediaItem[]) => {
+    const index = group.findIndex((m) => m.id === item.id)
+    return (
+      <div className="flex items-center justify-between gap-1">
+        <button
+          type="button"
+          aria-label={`Arrastrar para cambiar el orden (puesto ${index + 1})`}
+          title="Mantén pulsado y arrastra"
+          onPointerDown={(e) => {
+            if (e.pointerType === 'mouse' && e.button !== 0) return
+            e.currentTarget.setPointerCapture(e.pointerId)
+            dragRef.current = item.id
+            overRef.current = null
+            setDragId(item.id)
+          }}
+          onPointerMove={(e) => {
+            if (dragRef.current !== item.id) return
+            const el = (document.elementFromPoint(e.clientX, e.clientY) as HTMLElement | null)?.closest(
+              '[data-hero-id]',
+            ) as HTMLElement | null
+            const candidate = el?.dataset.heroId ?? null
+            const overItem = candidate ? media.find((m) => m.id === candidate) : undefined
+            const over = overItem && sameGroup(item, overItem) ? candidate : null
+            if (over !== overRef.current) {
+              overRef.current = over
+              setOverId(over)
+            }
+            // Cerca del borde de la pantalla, la página se desplaza sola.
+            if (e.clientY < 90) window.scrollBy({ top: -14, behavior: 'instant' })
+            else if (e.clientY > window.innerHeight - 90) window.scrollBy({ top: 14, behavior: 'instant' })
+          }}
+          onPointerUp={() => endDrag(true)}
+          onPointerCancel={() => endDrag(false)}
+          className="flex h-8 w-9 cursor-grab touch-none select-none items-center justify-center gap-0.5 rounded-lg border border-border bg-background text-muted-foreground transition hover:text-gold active:cursor-grabbing"
+        >
+          <GripVertical className="h-4 w-4" />
+        </button>
+        <span className="flex-1 text-center text-xs font-bold tabular-nums text-muted-foreground">
+          {index + 1} / {group.length}
+        </span>
+        <button
+          type="button"
+          disabled={index <= 0}
+          onClick={() => moveHero(item.id, group[index - 1].id, item.category)}
+          aria-label="Subir un puesto (antes)"
+          className="flex h-8 w-8 items-center justify-center rounded-lg border border-border transition hover:bg-muted disabled:opacity-30"
+        >
+          <ChevronLeft className="h-4 w-4" />
+        </button>
+        <button
+          type="button"
+          disabled={index < 0 || index === group.length - 1}
+          onClick={() => moveHero(item.id, group[index + 1].id, item.category)}
+          aria-label="Bajar un puesto (después)"
+          className="flex h-8 w-8 items-center justify-center rounded-lg border border-border transition hover:bg-muted disabled:opacity-30"
+        >
+          <ChevronRight className="h-4 w-4" />
+        </button>
+      </div>
+    )
+  }
+
+  // Marco de cada foto/vídeo ordenable: se ve atenuado al arrastrarlo y con aro dorado donde va a caer.
+  const sortableClass = (id: string) =>
+    `space-y-1.5 rounded-xl transition ${dragId === id ? 'opacity-40' : ''} ${
+      dragId && overId === id && dragId !== id ? 'ring-2 ring-[var(--gold)] ring-offset-2 ring-offset-background' : ''
+    }`
 
   const removeMedia = async (id: string): Promise<boolean> => {
     const res = await call<{ items: MediaItem[] }>('/api/media', 'DELETE', password, { id })
@@ -1743,13 +1820,15 @@ export function MediaManager({
           }
         >
           {loose.map((item) => (
-            <MediaTile
-              key={item.id}
-              item={item}
-              onDelete={() => askDeleteMedia(item)}
-              onEdit={describable(item) ? () => setAltItem(item) : undefined}
-              onToggle360={describable(item) ? () => void toggle360(item) : undefined}
-            />
+            <div key={item.id} data-hero-id={item.id} className={sortableClass(item.id)}>
+              <MediaTile
+                item={item}
+                onDelete={() => askDeleteMedia(item)}
+                onEdit={describable(item) ? () => setAltItem(item) : undefined}
+                onToggle360={describable(item) ? () => void toggle360(item) : undefined}
+              />
+              {reorderBar(item, loose)}
+            </div>
           ))}
           <AddTile
             accept={AUTO_ACCEPT}
@@ -1794,13 +1873,15 @@ export function MediaManager({
               }
             >
               {albumItems.map((item) => (
-                <MediaTile
-                  key={item.id}
-                  item={item}
-                  onDelete={() => askDeleteMedia(item)}
-                  onEdit={describable(item) ? () => setAltItem(item) : undefined}
-                  onToggle360={describable(item) ? () => void toggle360(item) : undefined}
-                />
+                <div key={item.id} data-hero-id={item.id} className={sortableClass(item.id)}>
+                  <MediaTile
+                    item={item}
+                    onDelete={() => askDeleteMedia(item)}
+                    onEdit={describable(item) ? () => setAltItem(item) : undefined}
+                    onToggle360={describable(item) ? () => void toggle360(item) : undefined}
+                  />
+                  {reorderBar(item, albumItems)}
+                </div>
               ))}
               <AddTile
                 accept={AUTO_ACCEPT}
