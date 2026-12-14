@@ -78,8 +78,6 @@ export function enableAnalytics() {
   gtag('config', GA_ID, {
     allow_google_signals: false,
     allow_ad_personalization_signals: false,
-    // Las cookies de Google Analytics duran por defecto 2 años; las limitamos a 13 meses (395 días, en segundos).
-    cookie_expires: 395 * 24 * 60 * 60,
   })
 
   if (!document.getElementById(SCRIPT_ID)) {

@@ -102,14 +102,15 @@ export default function PoliticaPrivacidadPage() {
       <H2>5. Destinatarios y proveedores</H2>
       <P>
         No vendemos tus datos, no los usamos para enviarte publicidad y no los cedemos a terceros:
-        solo los usamos para darte el servicio que nos pides. Únicamente los conocen los proveedores
-        técnicos que necesitamos para que la web funcione, que actúan por nuestra cuenta como
-        encargados del tratamiento:
+        solo los usamos para hacer funcionar la web y darte el servicio que nos pides. Tus datos
+        pasan únicamente por los proveedores técnicos imprescindibles para ello (Vercel, Google
+        Analytics, Telegram, WhatsApp y los demás de esta lista) y no se comparten con ningún otro
+        tercero. Estos proveedores actúan por nuestra cuenta como encargados del tratamiento:
       </P>
       <UL
         items={[
           <>Vercel Inc. — alojamiento de la web.</>,
-          <>Google Ireland Ltd. — estadísticas de uso de la web (Google Analytics), solo si las aceptas en el aviso de cookies.</>,
+          <>Google Ireland Ltd. — estadísticas de uso de la web (Google Analytics; sus cookies duran hasta 2 años), solo si las aceptas en el aviso de cookies.</>,
           <>Upstash — base de datos (opiniones, solicitudes de presupuesto y contenidos de la web).</>,
           <>
             Telegram — aviso interno al titular cuando llega una solicitud de contacto o una opinión
@@ -258,14 +259,15 @@ export default function PoliticaPrivacidadPage() {
       <H2>5. Recipients and providers</H2>
       <P>
         We do not sell your data, we do not use it to send you advertising and we do not hand it over
-        to third parties: we only use it to provide the service you ask us for. Only the technical
-        providers we need to make the website work get to know it, and they act on our behalf as
-        data processors:
+        to third parties: we only use it to make the website work and to provide the service you ask
+        us for. Your data only passes through the technical providers that are essential for that
+        (Vercel, Google Analytics, Telegram, WhatsApp and the others in this list) and is not shared
+        with any other third party. These providers act on our behalf as data processors:
       </P>
       <UL
         items={[
           <>Vercel Inc. — website hosting.</>,
-          <>Google Ireland Ltd. — website usage statistics (Google Analytics), only if you accept them in the cookie notice.</>,
+          <>Google Ireland Ltd. — website usage statistics (Google Analytics; its cookies last up to 2 years), only if you accept them in the cookie notice.</>,
           <>Upstash — database (reviews, quote requests and website content).</>,
           <>
             Telegram — internal notification to the owner when a new contact request or a review

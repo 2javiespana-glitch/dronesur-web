@@ -55,7 +55,7 @@ const ITEMS = [
     purpose:
       'Estadísticas de uso de la web (páginas vistas, desplazamiento, clics en enlaces externos y solicitudes de presupuesto) para entender cómo se usa y mejorarla. Solo se cargan si pulsas «Aceptar» en el aviso de cookies; si rechazas o cambias tu elección, se detienen y se borran. No usamos Google Analytics con fines publicitarios.',
     type: 'Analítica (opcional), de tercero (Google)',
-    duration: 'Hasta 13 meses',
+    duration: 'Hasta 2 años',
   },
   {
     name: 'Recuento y registro de visitas (propio)',
@@ -118,7 +118,7 @@ const ITEMS_EN = [
     purpose:
       'Website usage statistics (page views, scrolling, clicks on external links and quote requests) to understand how the site is used and improve it. They are only loaded if you click “Accept” in the cookie notice; if you reject or change your choice they are stopped and deleted. We do not use Google Analytics for advertising.',
     type: 'Analytics (optional), third party (Google)',
-    duration: 'Up to 13 months',
+    duration: 'Up to 2 years',
   },
   {
     name: 'Visit count and visit log (own)',
@@ -180,9 +180,11 @@ export default function PoliticaCookiesPage() {
 
       <H2>3. Contenido de terceros</H2>
       <P>
-        Las fotos y vídeos se sirven desde Cloudinary, y la web está alojada en Vercel. Al cargarlos,
-        esos proveedores reciben datos técnicos básicos como tu dirección IP. Los enlaces a
-        Instagram y WhatsApp te llevan a webs de terceros con sus propias políticas.
+        Esta web solo trabaja con los proveedores imprescindibles para funcionar (Vercel, Google Analytics
+        si lo aceptas, Telegram, WhatsApp, etc.) y no comparte datos con ningún otro tercero. Las fotos y
+        vídeos se sirven desde Cloudinary, y la web está alojada en Vercel. Al cargarlos, esos proveedores
+        reciben datos técnicos básicos como tu dirección IP. Los enlaces a Instagram y WhatsApp te llevan a
+        webs de terceros con sus propias políticas.
       </P>
       <P>
         Los visores de fotos 360° y de modelos 3D cargan sus librerías desde jsDelivr y cdnjs
@@ -259,9 +261,11 @@ export default function PoliticaCookiesPage() {
 
       <H2>3. Third-party content</H2>
       <P>
-        Photos and videos are served from Cloudinary, and the website is hosted on Vercel. When
-        loading them, these providers receive basic technical data such as your IP address. Links to
-        Instagram and WhatsApp take you to third-party websites with their own policies.
+        This website only works with the providers it needs in order to run (Vercel, Google Analytics if you
+        accept it, Telegram, WhatsApp, etc.) and does not share data with any other third party. Photos and
+        videos are served from Cloudinary, and the website is hosted on Vercel. When loading them, these
+        providers receive basic technical data such as your IP address. Links to Instagram and WhatsApp take
+        you to third-party websites with their own policies.
       </P>
       <P>
         The 360° photo and 3D model viewers load their libraries from jsDelivr and cdnjs
