@@ -8,13 +8,13 @@ import { DAILY_KEY, DAILY_READY_KEY, VISITS_DAY_KEY } from '@/lib/daily-stats'
 // Recuento de visitas por provincia, sin formulario.
 // - POST  cualquier visitante que haya aceptado las cookies de estadísticas (lo llama components/visit-tracker.tsx)
 // - GET   ?days=30  solo admin: totales por provincia + últimas visitas
-// - GET   ?history=1  solo admin: todas las visitas guardadas (últimos 30 días, de más reciente a más antigua)
+// - GET   ?history=1  solo admin: todas las visitas guardadas (último año, de más reciente a más antigua)
 //
 // Qué se guarda (nunca la IP):
 //   · un contador por día y provincia, y otro por día y hora (se conservan ~13 meses, sin ningún dato individual)
 //   · el total de cada día, sin caducidad, para el historial largo del admin (lib/daily-stats.ts)
 //   · un registro por visita: hora, provincia, ciudad aproximada, tipo de dispositivo, web de
-//     procedencia y página de entrada (se borra solo a los 30 días)
+//     procedencia y página de entrada (se borra solo al año)
 //   · una huella cifrada de la conexión durante 30 minutos, solo para no contar dos veces la misma visita
 // - DELETE  solo admin: reinicia el recuento de la web (pone a 0 provincias, últimas visitas, visitas por cartel,
 //           horas y el historial por días)
@@ -26,7 +26,7 @@ const LIST_KEY = (d: string) => `dronesur:visits:list:${d}`
 const REF_KEY = (d: string) => `dronesur:visits:ref:${d}` // contador por día y por «ref» (cartel, tarjeta, QR...)
 const SEEN_KEY = (h: string) => `dronesur:visits:seen:${h}`
 const COUNTER_TTL = 400 * 24 * 60 * 60 // ~13 meses
-const LIST_TTL = 30 * 24 * 60 * 60 // 30 días
+const LIST_TTL = 365 * 24 * 60 * 60 // 1 año
 const SEEN_TTL = 30 * 60 // 30 minutos
 const MAX_LIST_PER_DAY = 200
 const BOT_RE = /bot|crawl|spider|slurp|preview|headless|lighthouse|pingdom|monitor|curl|wget/i
@@ -181,13 +181,20 @@ export async function GET(req: Request) {
 
   const url = new URL(req.url)
 
-  // «Ver más» de las últimas visitas: todo el registro que se conserva (30 días, hasta 200 por día).
+  // «Ver más» de las últimas visitas: todo el registro que se conserva (1 año, hasta 200 por día).
   if (url.searchParams.get('history') === '1') {
     try {
       const keepDays = Math.ceil(LIST_TTL / 86400)
-      const lists = await Promise.all(
-        Array.from({ length: keepDays }, (_, i) => redis(['LRANGE', LIST_KEY(madridDay(i)), '0', String(MAX_LIST_PER_DAY - 1)])),
-      )
+      // Se piden por tandas de 30 días para no lanzar cientos de consultas a la vez.
+      const lists: unknown[] = []
+      for (let from = 0; from < keepDays; from += 30) {
+        const batch = await Promise.all(
+          Array.from({ length: Math.min(30, keepDays - from) }, (_, i) =>
+            redis(['LRANGE', LIST_KEY(madridDay(from + i)), '0', String(MAX_LIST_PER_DAY - 1)]),
+          ),
+        )
+        lists.push(...batch)
+      }
       const visits: Visit[] = lists
         .flatMap((l: unknown) => (Array.isArray(l) ? l : []))
         .map((raw: unknown) => {
@@ -199,7 +206,7 @@ export async function GET(req: Request) {
         })
         .filter((v): v is Visit => v !== null)
         .sort((a, b) => b.t - a.t)
-        .slice(0, 1000)
+        .slice(0, 5000)
       return NextResponse.json({ visits }, { headers: { 'Cache-Control': 'no-store' } })
     } catch (e) {
       return serverError(e)

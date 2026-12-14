@@ -9,7 +9,7 @@ import {
   useState,
 } from 'react'
 import { LegalLink } from '@/components/legal-link'
-import { Mail, X } from 'lucide-react'
+import { ArrowLeft, CheckCircle2, Mail, Phone, X } from 'lucide-react'
 import { CATEGORIES, SITE, type Category } from '@/lib/content'
 import { trackEvent } from '@/lib/analytics'
 import { useSite } from '@/components/site-provider'
@@ -37,9 +37,19 @@ export function QuoteProvider({ children }: { children: React.ReactNode }) {
   const [service, setService] = useState('')
   const [location, setLocation] = useState('')
   const [details, setDetails] = useState('')
-  const [contact, setContact] = useState('') // teléfono o correo (opcional)
+  const [contact, setContact] = useState('') // teléfono o correo (solo en «Te contactamos nosotros»)
+  const [name, setName] = useState('') // nombre (opcional, solo en «Te contactamos nosotros»)
+  const [callWhen, setCallWhen] = useState<'asap' | 'morning' | 'afternoon' | 'exact'>('asap')
+  const [callExact, setCallExact] = useState('') // hora concreta (HH:MM)
+  // Qué ha elegido el cliente: 'choose' = las dos mitades; 'quote' = pide presupuesto (WhatsApp / correo);
+  // 'callback' = te contactamos nosotros.
+  const [mode, setMode] = useState<'choose' | 'quote' | 'callback'>('choose')
+  const [sending, setSending] = useState(false)
+  const [sent, setSent] = useState(false)
+  const [sendError, setSendError] = useState('')
   const [website, setWebsite] = useState('') // cuadro trampa para programas spam: debe quedar vacío
-  const [quotesEnabled, setQuotesEnabled] = useState(false) // ¿se guardan las solicitudes? (lo decide el admin)
+  // ¿Está activada la opción «Te contactamos nosotros»? (interruptor del admin). null = todavía cargando.
+  const [quotesEnabled, setQuotesEnabled] = useState<boolean | null>(null)
   const [discount, setDiscount] = useState(true)
   // Ajustes de la casilla de descuento (los decide el admin). null = todavía cargando: la casilla no se muestra.
   const [discountCfg, setDiscountCfg] = useState<QuoteDiscount | null>(null)
@@ -65,6 +75,9 @@ export function QuoteProvider({ children }: { children: React.ReactNode }) {
     if (opts?.service) setService(opts.service)
     if (opts?.location) setLocation(opts.location)
     if (typeof opts?.discount === 'boolean') setDiscount(opts.discount)
+    setMode('choose')
+    setSent(false)
+    setSendError('')
     setIsOpen(true)
   }
 
@@ -161,47 +174,209 @@ export function QuoteProvider({ children }: { children: React.ReactNode }) {
     return lines.join('\n')
   }
 
-  // Guarda la solicitud en el servidor (y te avisa por Telegram), aunque luego el cliente no envíe el mensaje.
-  // Es "disparar y olvidar": si falla, no afecta a que se abra WhatsApp o el correo.
-  const recordQuote = (channel: 'whatsapp' | 'email') => {
-    if (!quotesEnabled) return
-    try {
-      void fetch('/api/quotes', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          action: 'submit',
-          quote: { service, location, details, contact, discount: discountOn, lang, channel, website },
-        }),
-        keepalive: true,
-      }).catch(() => {})
-    } catch {
-      // Se ignora a propósito.
-    }
-  }
-
   // Medición (solo con cookies aceptadas): se envía el canal elegido y el nombre del servicio de la lista.
   // Nunca la localidad, los detalles ni el contacto, que escribe el visitante.
-  const trackLead = (method: 'whatsapp' | 'email') =>
+  const trackLead = (method: 'whatsapp' | 'email' | 'callback') =>
     trackEvent('generate_lead', { method, ...(service ? { service } : {}) })
 
+  // «Pide tu presupuesto»: se abre WhatsApp con el mensaje ya escrito. No se guarda nada en el servidor:
+  // el mensaje lo envía el propio cliente.
   const submit = (e: React.FormEvent) => {
     e.preventDefault()
-    recordQuote('whatsapp')
     trackLead('whatsapp')
     const url = `https://wa.me/${SITE.whatsapp}?text=${encodeURIComponent(buildMessage())}`
     window.open(url, '_blank', 'noopener,noreferrer')
     setIsOpen(false)
   }
 
-  // Misma solicitud, pero abriendo el programa de correo con el mensaje ya escrito.
+  // Lo mismo, pero abriendo el programa de correo con el mensaje ya escrito.
   const sendByEmail = () => {
-    recordQuote('email')
     trackLead('email')
     const subject = lang === 'es' ? 'Solicitud de presupuesto' : 'Quote request'
     openEmail(LEGAL.email, subject, buildMessage())
     setIsOpen(false)
   }
+
+  // Teléfono (9+ cifras) o correo con forma válida.
+  const contactOk = (() => {
+    const c = contact.trim()
+    if (/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(c)) return true
+    return /^\+?[\d\s().-]+$/.test(c) && c.replace(/\D/g, '').length >= 9
+  })()
+
+  // La hora que se manda siempre va en español: el aviso lo lees tú.
+  const callTimeText =
+    callWhen === 'asap'
+      ? 'Cuanto antes'
+      : callWhen === 'morning'
+        ? 'Por la mañana'
+        : callWhen === 'afternoon'
+          ? 'Por la tarde'
+          : callExact
+            ? `A las ${callExact}`
+            : ''
+
+  // «Te contactamos nosotros»: aquí SÍ se guarda, y solo al pulsar «Enviar». Te llega un aviso por Telegram.
+  const sendCallback = async (e: React.FormEvent) => {
+    e.preventDefault()
+    if (sending) return
+    setSendError('')
+    if (!contactOk) {
+      setSendError(
+        lang === 'es'
+          ? 'Escribe un teléfono (9 cifras o más) o un correo válido para poder contactarte.'
+          : 'Please enter a valid phone number (9+ digits) or email so we can contact you.',
+      )
+      return
+    }
+    if (callWhen === 'exact' && !callExact) {
+      setSendError(lang === 'es' ? 'Elige la hora a la que prefieres que te llamemos.' : 'Choose the time you would like us to call.')
+      return
+    }
+    setSending(true)
+    try {
+      const res = await fetch('/api/quotes', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          action: 'submit',
+          quote: {
+            service,
+            location,
+            details,
+            contact: contact.trim(),
+            name: name.trim(),
+            callTime: callTimeText,
+            discount: discountOn,
+            lang,
+            channel: 'callback',
+            website,
+          },
+        }),
+      })
+      const data = await res.json().catch(() => null)
+      if (!res.ok || data?.saved !== true) {
+        throw new Error(typeof data?.error === 'string' ? data.error : '')
+      }
+      trackLead('callback')
+      setSent(true)
+      // Ya está enviado: se borra lo escrito para que no quede en el formulario.
+      setContact('')
+      setName('')
+      setDetails('')
+      setLocation('')
+      setCallWhen('asap')
+      setCallExact('')
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : ''
+      setSendError(
+        msg ||
+          (lang === 'es'
+            ? 'No se ha podido enviar. Inténtalo de nuevo o escríbenos por WhatsApp.'
+            : 'We could not send it. Please try again or message us on WhatsApp.'),
+      )
+    } finally {
+      setSending(false)
+    }
+  }
+
+  const es = lang === 'es'
+  // Si la opción «Te contactamos nosotros» está desactivada en el admin, solo queda «Pide tu presupuesto».
+  const callbackAvailable = quotesEnabled !== false
+  const view = callbackAvailable ? mode : 'quote'
+
+  const inputCls =
+    'w-full rounded-lg border border-input bg-background px-3 py-2.5 text-sm outline-none focus:border-[var(--gold)] focus:ring-1 focus:ring-[var(--gold)]'
+
+  // Campos que comparten las dos opciones: servicio, localidad y detalles.
+  const commonFields = (idPrefix: string, detailsLabel: string) => (
+    <>
+      <div>
+        <label className="mb-1.5 block text-sm font-medium" htmlFor={`${idPrefix}-service`}>
+          {t('wa.service')}
+        </label>
+        <select id={`${idPrefix}-service`} value={service} onChange={(e) => setService(e.target.value)} className={inputCls}>
+          <option value="">{t('wa.selectPlaceholder')}</option>
+          {categories
+            .filter((c) => c.visible !== false)
+            .map((c) => (
+              <option key={c.slug} value={tl(c.title)}>
+                {tl(c.title)}
+              </option>
+            ))}
+        </select>
+      </div>
+
+      <div>
+        <label className="mb-1.5 block text-sm font-medium" htmlFor={`${idPrefix}-loc`}>
+          {t('wa.location')}
+        </label>
+        <input
+          id={`${idPrefix}-loc`}
+          value={location}
+          onChange={(e) => setLocation(e.target.value)}
+          className={inputCls}
+          placeholder="Almería, Málaga, Granada…"
+        />
+      </div>
+
+      <div>
+        <label className="mb-1.5 block text-sm font-medium" htmlFor={`${idPrefix}-det`}>
+          {detailsLabel}
+        </label>
+        <textarea
+          id={`${idPrefix}-det`}
+          value={details}
+          onChange={(e) => setDetails(e.target.value)}
+          rows={3}
+          className={`${inputCls} resize-none`}
+        />
+      </div>
+
+      {/* Cuadro trampa: una persona no lo ve. Si un programa spam lo rellena, la solicitud se descarta. */}
+      <input
+        type="text"
+        name="website"
+        value={website}
+        onChange={(e) => setWebsite(e.target.value)}
+        tabIndex={-1}
+        autoComplete="off"
+        aria-hidden="true"
+        className="absolute -left-[9999px] h-0 w-0 opacity-0"
+      />
+
+      {offerEnabled && (
+        <label className="flex cursor-pointer items-start gap-3 rounded-lg border border-[var(--gold)]/40 bg-[var(--gold)]/10 p-3">
+          <input
+            type="checkbox"
+            checked={discount}
+            onChange={(e) => setDiscount(e.target.checked)}
+            className="mt-0.5 h-4 w-4 accent-[var(--gold)]"
+          />
+          <span className="min-w-0">
+            <span className="block text-sm font-medium text-foreground">{discountLabel}</span>
+            {finePrint && (
+              <span className="mt-1 block whitespace-pre-line text-xs font-normal text-muted-foreground">{finePrint}</span>
+            )}
+          </span>
+        </label>
+      )}
+    </>
+  )
+
+  const backButton = callbackAvailable && (
+    <button
+      type="button"
+      onClick={() => {
+        setMode('choose')
+        setSendError('')
+      }}
+      className="mb-4 inline-flex items-center gap-1.5 text-sm font-medium text-muted-foreground transition hover:text-gold"
+    >
+      <ArrowLeft className="h-4 w-4" />
+      {es ? 'Cambiar de opción' : 'Change option'}
+    </button>
+  )
 
   return (
     <QuoteContext.Provider value={{ open }}>
@@ -213,11 +388,13 @@ export function QuoteProvider({ children }: { children: React.ReactNode }) {
           aria-modal="true"
           aria-label={t('wa.title')}
         >
+          <div className="absolute inset-0 bg-black/70 backdrop-blur-sm" onClick={() => setIsOpen(false)} />
           <div
-            className="absolute inset-0 bg-black/70 backdrop-blur-sm"
-            onClick={() => setIsOpen(false)}
-          />
-          <div ref={dialogRef} className="animate-fade-up relative z-10 max-h-[calc(100svh-2rem)] w-full max-w-lg overflow-y-auto overscroll-contain rounded-2xl border border-border bg-card p-6 shadow-2xl sm:p-8">
+            ref={dialogRef}
+            className={`animate-fade-up relative z-10 max-h-[calc(100svh-2rem)] w-full overflow-y-auto overscroll-contain rounded-2xl border border-border bg-card p-6 shadow-2xl sm:p-8 ${
+              view === 'choose' ? 'max-w-2xl' : 'max-w-lg'
+            }`}
+          >
             <button
               onClick={() => setIsOpen(false)}
               className="absolute right-4 top-4 rounded-full p-1.5 text-muted-foreground transition hover:bg-muted hover:text-foreground"
@@ -226,144 +403,223 @@ export function QuoteProvider({ children }: { children: React.ReactNode }) {
               <X className="h-5 w-5" />
             </button>
 
-            <div className="mb-5">
-              <span className="inline-flex items-center gap-2 rounded-full bg-[var(--gold)]/10 px-3 py-1 text-xs font-semibold uppercase tracking-wider text-gold">
-                <WhatsAppIcon className="h-3.5 w-3.5" />
-                {t('wa.title')}
-              </span>
-              <p className="mt-3 text-sm text-muted-foreground">{t('wa.intro')}</p>
-            </div>
-
-            <form onSubmit={submit} className="space-y-4">
-              <div>
-                <label className="mb-1.5 block text-sm font-medium" htmlFor="q-contact">
-                  {lang === 'es' ? 'Tu teléfono o correo' : 'Your phone or email'}
-                </label>
-                <input
-                  id="q-contact"
-                  value={contact}
-                  onChange={(e) => setContact(e.target.value)}
-                  maxLength={120}
-                  autoComplete="tel"
-                  className="w-full rounded-lg border border-input bg-background px-3 py-2.5 text-sm outline-none focus:border-[var(--gold)] focus:ring-1 focus:ring-[var(--gold)]"
-                  placeholder={lang === 'es' ? '600 000 000 o tu@correo.com' : '600 000 000 or you@email.com'}
-                />
-                <p className="mt-1 text-xs text-muted-foreground">
-                  {lang === 'es'
-                    ? 'Te llamamos con el presupuesto. Si prefieres, déjanos tu correo.'
-                    : "We'll call you with your quote. Prefer email? Leave that instead."}
-                </p>
-              </div>
-
-              <div>
-                <label className="mb-1.5 block text-sm font-medium" htmlFor="q-service">
-                  {t('wa.service')}
-                </label>
-                <select
-                  id="q-service"
-                  value={service}
-                  onChange={(e) => setService(e.target.value)}
-                  className="w-full rounded-lg border border-input bg-background px-3 py-2.5 text-sm outline-none focus:border-[var(--gold)] focus:ring-1 focus:ring-[var(--gold)]"
-                >
-                  <option value="">{t('wa.selectPlaceholder')}</option>
-                  {categories.filter((c) => c.visible !== false).map((c) => (
-                    <option key={c.slug} value={tl(c.title)}>
-                      {tl(c.title)}
-                    </option>
-                  ))}
-                </select>
-              </div>
-
-              <div>
-                <label className="mb-1.5 block text-sm font-medium" htmlFor="q-loc">
-                  {t('wa.location')}
-                </label>
-                <input
-                  id="q-loc"
-                  value={location}
-                  onChange={(e) => setLocation(e.target.value)}
-                  className="w-full rounded-lg border border-input bg-background px-3 py-2.5 text-sm outline-none focus:border-[var(--gold)] focus:ring-1 focus:ring-[var(--gold)]"
-                  placeholder="Almería, Málaga, Granada…"
-                />
-              </div>
-
-              <div>
-                <label className="mb-1.5 block text-sm font-medium" htmlFor="q-det">
-                  {t('wa.details')}
-                </label>
-                <textarea
-                  id="q-det"
-                  value={details}
-                  onChange={(e) => setDetails(e.target.value)}
-                  rows={3}
-                  className="w-full resize-none rounded-lg border border-input bg-background px-3 py-2.5 text-sm outline-none focus:border-[var(--gold)] focus:ring-1 focus:ring-[var(--gold)]"
-                />
-              </div>
-
-              {/* Cuadro trampa: una persona no lo ve. Si un programa spam lo rellena, la solicitud se descarta. */}
-              <input
-                type="text"
-                name="website"
-                value={website}
-                onChange={(e) => setWebsite(e.target.value)}
-                tabIndex={-1}
-                autoComplete="off"
-                aria-hidden="true"
-                className="absolute -left-[9999px] h-0 w-0 opacity-0"
-              />
-
-              {offerEnabled && (
-                <label className="flex cursor-pointer items-start gap-3 rounded-lg border border-[var(--gold)]/40 bg-[var(--gold)]/10 p-3">
-                  <input
-                    type="checkbox"
-                    checked={discount}
-                    onChange={(e) => setDiscount(e.target.checked)}
-                    className="mt-0.5 h-4 w-4 accent-[var(--gold)]"
-                  />
-                  <span className="min-w-0">
-                    <span className="block text-sm font-medium text-foreground">{discountLabel}</span>
-                    {finePrint && (
-                      <span className="mt-1 block whitespace-pre-line text-xs font-normal text-muted-foreground">
-                        {finePrint}
-                      </span>
-                    )}
+            {/* ---------- Dos mitades: el cliente elige cómo prefiere ---------- */}
+            {view === 'choose' && (
+              <>
+                <div className="mb-6 pr-8">
+                  <span className="inline-flex items-center gap-2 rounded-full bg-[var(--gold)]/10 px-3 py-1 text-xs font-semibold uppercase tracking-wider text-gold">
+                    <WhatsAppIcon className="h-3.5 w-3.5" />
+                    {t('wa.title')}
                   </span>
-                </label>
-              )}
+                  <p className="mt-3 text-sm text-muted-foreground">
+                    {es ? '¿Cómo prefieres hacerlo?' : 'How would you like to do it?'}
+                  </p>
+                </div>
 
-              {quotesEnabled && (
-                <p className="text-xs text-muted-foreground">
-                  {lang === 'es'
-                    ? 'Al continuar, guardamos tu solicitud para poder responderte, aunque no llegues a enviar el mensaje. Más información en la '
-                    : "By continuing, we save your request so we can reply, even if you don't end up sending the message. More information in the "}
-                  <LegalLink
-                    href="/politica-de-privacidad"
-                    onClick={() => setIsOpen(false)}
-                    className="underline underline-offset-2 hover:text-gold"
+                <div className="grid gap-3 sm:grid-cols-2">
+                  <button
+                    type="button"
+                    onClick={() => setMode('quote')}
+                    className="group flex flex-col items-start gap-3 rounded-2xl border border-border bg-background p-5 text-left transition hover:border-[var(--gold)] hover:bg-[var(--gold)]/5"
                   >
-                    {lang === 'es' ? 'Política de privacidad' : 'Privacy policy'}
-                  </LegalLink>
-                  .
+                    <span className="flex items-center gap-2 text-gold">
+                      <WhatsAppIcon className="h-6 w-6" />
+                      <Mail className="h-6 w-6" />
+                    </span>
+                    <span className="text-base font-bold">{es ? 'Pide tu presupuesto' : 'Request your quote'}</span>
+                    <span className="text-sm text-muted-foreground">
+                      {es
+                        ? 'Cuéntanos qué necesitas y nos escribes tú por WhatsApp o por correo.'
+                        : 'Tell us what you need and message us yourself by WhatsApp or email.'}
+                    </span>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => setMode('callback')}
+                    className="group flex flex-col items-start gap-3 rounded-2xl border border-border bg-background p-5 text-left transition hover:border-[var(--gold)] hover:bg-[var(--gold)]/5"
+                  >
+                    <span className="flex items-center gap-2 text-gold">
+                      <Phone className="h-6 w-6" />
+                    </span>
+                    <span className="text-base font-bold">{es ? 'Te contactamos nosotros' : 'We contact you'}</span>
+                    <span className="text-sm text-muted-foreground">
+                      {es
+                        ? 'Déjanos tu teléfono o correo y la hora que te va mejor, y te llamamos nosotros.'
+                        : 'Leave your phone or email and the best time, and we will get back to you.'}
+                    </span>
+                  </button>
+                </div>
+              </>
+            )}
+
+            {/* ---------- Pide tu presupuesto (WhatsApp / correo). No guarda nada. ---------- */}
+            {view === 'quote' && (
+              <>
+                {backButton}
+                <div className="mb-5 pr-8">
+                  <span className="inline-flex items-center gap-2 rounded-full bg-[var(--gold)]/10 px-3 py-1 text-xs font-semibold uppercase tracking-wider text-gold">
+                    <WhatsAppIcon className="h-3.5 w-3.5" />
+                    {es ? 'Pide tu presupuesto' : 'Request your quote'}
+                  </span>
+                  <p className="mt-3 text-sm text-muted-foreground">{t('wa.intro')}</p>
+                </div>
+
+                <form onSubmit={submit} className="space-y-4">
+                  {commonFields('q', t('wa.details'))}
+
+                  <p className="text-xs text-muted-foreground">
+                    {es
+                      ? 'No guardamos nada de lo que escribes aquí: se abre WhatsApp o tu correo con el mensaje ya escrito y lo envías tú.'
+                      : 'We do not save anything you type here: WhatsApp or your email app opens with the message already written, and you send it yourself.'}
+                  </p>
+
+                  <button
+                    type="submit"
+                    className="flex w-full items-center justify-center gap-2 rounded-lg bg-[var(--gold)] px-4 py-3 text-sm font-semibold text-[var(--gold-foreground)] transition hover:bg-[var(--gold-soft)]"
+                  >
+                    <WhatsAppIcon className="h-4 w-4" />
+                    {t('wa.send')}
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={sendByEmail}
+                    className="flex w-full items-center justify-center gap-2 rounded-lg border border-border px-4 py-3 text-sm font-semibold transition hover:border-[var(--gold)] hover:text-gold"
+                  >
+                    <Mail className="h-4 w-4" />
+                    {es ? 'Enviar por correo' : 'Send by email'}
+                  </button>
+                </form>
+              </>
+            )}
+
+            {/* ---------- Te contactamos nosotros. Se guarda SOLO al pulsar «Enviar». ---------- */}
+            {view === 'callback' && !sent && (
+              <>
+                {backButton}
+                <div className="mb-5 pr-8">
+                  <span className="inline-flex items-center gap-2 rounded-full bg-[var(--gold)]/10 px-3 py-1 text-xs font-semibold uppercase tracking-wider text-gold">
+                    <Phone className="h-3.5 w-3.5" />
+                    {es ? 'Te contactamos nosotros' : 'We contact you'}
+                  </span>
+                  <p className="mt-3 text-sm text-muted-foreground">
+                    {es
+                      ? 'Déjanos tus datos y te llamamos con el presupuesto. No hace falta que hagas nada más.'
+                      : 'Leave your details and we will call you with your quote. Nothing else needed.'}
+                  </p>
+                </div>
+
+                <form onSubmit={(e) => void sendCallback(e)} className="space-y-4" noValidate>
+                  <div>
+                    <label className="mb-1.5 block text-sm font-medium" htmlFor="c-name">
+                      {es ? 'Tu nombre (opcional)' : 'Your name (optional)'}
+                    </label>
+                    <input
+                      id="c-name"
+                      value={name}
+                      onChange={(e) => setName(e.target.value)}
+                      maxLength={80}
+                      autoComplete="name"
+                      className={inputCls}
+                    />
+                  </div>
+
+                  <div>
+                    <label className="mb-1.5 block text-sm font-medium" htmlFor="c-contact">
+                      {es ? 'Tu teléfono o correo' : 'Your phone or email'}
+                    </label>
+                    <input
+                      id="c-contact"
+                      value={contact}
+                      onChange={(e) => setContact(e.target.value)}
+                      maxLength={120}
+                      autoComplete="tel"
+                      inputMode="text"
+                      required
+                      className={inputCls}
+                      placeholder={es ? '600 000 000 o tu@correo.com' : '600 000 000 or you@email.com'}
+                    />
+                  </div>
+
+                  <div>
+                    <label className="mb-1.5 block text-sm font-medium" htmlFor="c-when">
+                      {es ? '¿Cuándo prefieres que te llamemos?' : 'When would you like us to call?'}
+                    </label>
+                    <select
+                      id="c-when"
+                      value={callWhen}
+                      onChange={(e) => setCallWhen(e.target.value as typeof callWhen)}
+                      className={inputCls}
+                    >
+                      <option value="asap">{es ? 'Cuanto antes' : 'As soon as possible'}</option>
+                      <option value="morning">{es ? 'Por la mañana' : 'In the morning'}</option>
+                      <option value="afternoon">{es ? 'Por la tarde' : 'In the afternoon'}</option>
+                      <option value="exact">{es ? 'A una hora concreta' : 'At a specific time'}</option>
+                    </select>
+                    {callWhen === 'exact' && (
+                      <input
+                        type="time"
+                        value={callExact}
+                        onChange={(e) => setCallExact(e.target.value)}
+                        aria-label={es ? 'Hora de la llamada' : 'Call time'}
+                        className={`${inputCls} mt-2`}
+                      />
+                    )}
+                  </div>
+
+                  {commonFields('c', es ? 'Más información de interés (opcional)' : 'Anything else we should know (optional)')}
+
+                  <p className="text-xs text-muted-foreground">
+                    {es
+                      ? 'Solo guardamos estos datos cuando pulsas «Enviar», para poder contactarte. No guardamos nada mientras escribes. Más información en la '
+                      : 'We only save these details when you press “Send”, so we can contact you. We save nothing while you type. More information in the '}
+                    <LegalLink
+                      href="/politica-de-privacidad"
+                      onClick={() => setIsOpen(false)}
+                      className="underline underline-offset-2 hover:text-gold"
+                    >
+                      {es ? 'Política de privacidad' : 'Privacy policy'}
+                    </LegalLink>
+                    .
+                  </p>
+
+                  {sendError && (
+                    <p role="alert" className="text-sm text-destructive">
+                      {sendError}
+                    </p>
+                  )}
+
+                  <button
+                    type="submit"
+                    disabled={sending}
+                    className="flex w-full items-center justify-center gap-2 rounded-lg bg-[var(--gold)] px-4 py-3 text-sm font-semibold text-[var(--gold-foreground)] transition hover:bg-[var(--gold-soft)] disabled:opacity-60"
+                  >
+                    {sending ? (es ? 'Enviando…' : 'Sending…') : es ? 'Enviar' : 'Send'}
+                  </button>
+                </form>
+              </>
+            )}
+
+            {/* ---------- Confirmación ---------- */}
+            {view === 'callback' && sent && (
+              <div className="flex flex-col items-center gap-4 py-6 text-center">
+                <CheckCircle2 className="h-12 w-12 text-gold" />
+                <h3 className="text-xl font-bold">{es ? '¡Recibido!' : 'Received!'}</h3>
+                <p className="max-w-sm text-sm text-muted-foreground">
+                  {es
+                    ? 'Gracias. Nos pondremos en contacto contigo lo antes posible con tu presupuesto.'
+                    : 'Thank you. We will get in touch with you as soon as possible with your quote.'}
                 </p>
-              )}
-
-              <button
-                type="submit"
-                className="flex w-full items-center justify-center gap-2 rounded-lg bg-[var(--gold)] px-4 py-3 text-sm font-semibold text-[var(--gold-foreground)] transition hover:bg-[var(--gold-soft)]"
-              >
-                <WhatsAppIcon className="h-4 w-4" />
-                {t('wa.send')}
-              </button>
-
-              <button
-                type="button"
-                onClick={sendByEmail}
-                className="flex w-full items-center justify-center gap-2 rounded-lg border border-border px-4 py-3 text-sm font-semibold transition hover:border-[var(--gold)] hover:text-gold"
-              >
-                <Mail className="h-4 w-4" />
-                {lang === 'es' ? 'Enviar por correo' : 'Send by email'}
-              </button>
-            </form>
+                <button
+                  type="button"
+                  onClick={() => setIsOpen(false)}
+                  className="rounded-lg border border-border px-5 py-2.5 text-sm font-semibold transition hover:border-[var(--gold)] hover:text-gold"
+                >
+                  {t('wa.close')}
+                </button>
+              </div>
+            )}
           </div>
         </div>
       )}

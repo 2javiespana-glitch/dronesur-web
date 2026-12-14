@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server'
+import { createHash } from 'crypto'
 import { readJSON, updateJSON, writeJSON, redis, clientHash } from '@/lib/kv'
 import { fail, serverError, requireAdmin } from '@/lib/api'
 import { notifyTelegram } from '@/lib/telegram'
@@ -11,8 +12,9 @@ import {
 } from '@/lib/quotes'
 
 // Solicitudes de presupuesto.
-// Cuando alguien rellena el formulario y pulsa «WhatsApp» o «Correo», la solicitud se guarda aquí
-// y te llega un aviso por Telegram, aunque la persona no llegue a enviar el mensaje.
+// La opción «Te contactamos nosotros» del formulario guarda aquí la solicitud (contacto, hora preferida, servicio,
+// zona y detalles) SOLO cuando el cliente pulsa «Enviar», y te llega un aviso por Telegram.
+// La opción «Pide tu presupuesto» (WhatsApp / correo) ya no guarda nada: el cliente escribe él.
 //
 // - GET ?config=1  -> { enabled }  (público: el formulario lo usa para saber si avisa de que se guarda)
 // - GET            -> { quotes, config }  (solo admin)
@@ -76,6 +78,18 @@ function visitorInfo(req: Request) {
   }
 }
 
+// Evita avisos repetidos del MISMO contacto durante 10 minutos (por si pulsa «Enviar» dos veces).
+// Se usa solo para «Te contactamos nosotros»: si el cliente corrige un número y reenvía, el aviso nuevo sí llega.
+async function firstCallbackRecently(contact: string): Promise<boolean> {
+  try {
+    const key = createHash('sha256').update(contact.toLowerCase().replace(/\s+/g, '')).digest('hex').slice(0, 24)
+    const res = await redis(['SET', `dronesur:quotes:cb:${key}`, '1', 'EX', '600', 'NX'])
+    return res === 'OK'
+  } catch {
+    return true
+  }
+}
+
 // Evita avisos repetidos de la misma conexión durante 10 minutos.
 async function firstNoticeRecently(req: Request): Promise<boolean> {
   try {
@@ -101,6 +115,21 @@ function telegramText(q: Quote, req: Request): string {
     timeStyle: 'short',
     timeZone: 'Europe/Madrid',
   }).format(new Date(q.createdAt))
+  if (q.channel === 'callback') {
+    return (
+      `📞 Quiere que le contactemos\n\n` +
+      `Nombre: ${q.name || '—'}\n` +
+      `Contacto: ${q.contact}\n` +
+      `Mejor hora: ${q.callTime || 'sin preferencia'}\n\n` +
+      `Servicio: ${q.service || '—'}\n` +
+      `Zona: ${q.location || '—'}\n` +
+      `Detalles: ${q.details || '—'}\n` +
+      `Descuento de bienvenida: ${q.discount ? 'sí' : 'no'}\n` +
+      `Idioma: ${q.lang.toUpperCase()} · ${when}\n` +
+      `Zona aprox.: ${v.place} · ${v.device}\n\n` +
+      `Verlas todas en: ${SITE_URL}/admin`
+    )
+  }
   return (
     `Nueva solicitud de presupuesto\n` +
     `(puede que el cliente aún no haya enviado el mensaje por ${q.channel === 'email' ? 'correo' : 'WhatsApp'})\n\n` +
@@ -166,8 +195,15 @@ export async function POST(req: Request) {
         contact: text(input.contact, 120),
         discount: input.discount === true,
         lang: input.lang === 'en' ? 'en' : 'es',
-        channel: input.channel === 'email' ? 'email' : 'whatsapp',
+        channel: input.channel === 'callback' ? 'callback' : input.channel === 'email' ? 'email' : 'whatsapp',
+        ...(input.channel === 'callback'
+          ? { name: text(input.name, 80), callTime: text(input.callTime, 80) }
+          : {}),
         status: 'new',
+      }
+      // «Te contactamos nosotros» necesita un teléfono o correo válido: si no, no hay a quién llamar.
+      if (quote.channel === 'callback' && !hasValidContact(quote.contact)) {
+        return fail('Escribe un teléfono o un correo válido para poder contactarte.', 400)
       }
       // Un formulario completamente vacío no vale la pena guardarlo.
       if (!quote.service && !quote.location && !quote.details && !quote.contact) {
@@ -176,7 +212,9 @@ export async function POST(req: Request) {
       if (!(await underRateLimit(req))) return fail('Demasiadas solicitudes seguidas. Inténtalo más tarde.', 429)
 
       await updateJSON<Quote[]>(KEY, [], (quotes) => [...quotes, quote].slice(-MAX_STORED))
-      if (worthNotifying(quote) && (await firstNoticeRecently(req))) {
+      if (quote.channel === 'callback') {
+        if (await firstCallbackRecently(quote.contact)) await notifyTelegram(telegramText(quote, req))
+      } else if (worthNotifying(quote) && (await firstNoticeRecently(req))) {
         await notifyTelegram(telegramText(quote, req))
       }
       return NextResponse.json({ ok: true, saved: true })

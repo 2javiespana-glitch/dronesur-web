@@ -206,7 +206,7 @@ export function QuotesPanel({ password }: { password: string }) {
               <div key={q.id} className="rounded-2xl border border-border bg-card p-5">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <p className="text-xs text-muted-foreground">
-                    {formatDate(q.createdAt)} · {q.channel === 'email' ? 'Correo' : 'WhatsApp'} ·{' '}
+                    {formatDate(q.createdAt)} · {q.channel === 'callback' ? 'Te contactamos nosotros' : q.channel === 'email' ? 'Correo' : 'WhatsApp'} ·{' '}
                     {q.lang.toUpperCase()}
                   </p>
                   <span
@@ -221,6 +221,18 @@ export function QuotesPanel({ password }: { password: string }) {
                 </div>
 
                 <dl className="mt-3 space-y-1 text-sm">
+                  {q.name && (
+                    <div className="flex gap-2">
+                      <dt className="w-20 shrink-0 text-muted-foreground">Nombre</dt>
+                      <dd className="min-w-0 break-words font-medium">{q.name}</dd>
+                    </div>
+                  )}
+                  {q.callTime && (
+                    <div className="flex gap-2">
+                      <dt className="w-20 shrink-0 text-muted-foreground">Mejor hora</dt>
+                      <dd className="min-w-0 break-words font-medium">{q.callTime}</dd>
+                    </div>
+                  )}
                   <div className="flex gap-2">
                     <dt className="w-20 shrink-0 text-muted-foreground">Servicio</dt>
                     <dd className="min-w-0 break-words font-medium">{q.service || '—'}</dd>

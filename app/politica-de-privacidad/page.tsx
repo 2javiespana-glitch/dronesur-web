@@ -37,8 +37,9 @@ export default function PoliticaPrivacidadPage() {
           <>
             <strong>Solicitudes de presupuesto y contacto.</strong> Datos que nos facilites (por
             ejemplo, nombre, correo, teléfono y descripción del trabajo), por el canal que elijas
-            (formulario, WhatsApp o correo). Si rellenas el formulario, guardamos tu solicitud
-            aunque no llegues a enviar el mensaje. Finalidad: responder a tu solicitud y preparar
+            (formulario, WhatsApp o correo). Si eliges «Te contactamos nosotros» en el formulario,
+            guardamos tus datos cuando pulsas «Enviar»; no guardamos nada mientras escribes ni si
+            cierras el formulario sin enviarlo. Finalidad: responder a tu solicitud y preparar
             el presupuesto.
           </>,
           <>
@@ -87,7 +88,7 @@ export default function PoliticaPrivacidadPage() {
         publicadas o hasta que pidas su retirada. Después, los datos se bloquean durante los plazos
         legales de prescripción y se eliminan. La huella cifrada de la IP que se usa para limitar
         los envíos de opiniones se elimina automáticamente a las 24 horas.
-        El registro de visitas se conserva 30 días y los recuentos por provincia, por hora y de aperturas
+        El registro de visitas se conserva 1 año y los recuentos por provincia, por hora y de aperturas
         de enlaces, que no contienen ningún dato individual, hasta 13 meses.
       </P>
 
@@ -185,8 +186,8 @@ export default function PoliticaPrivacidadPage() {
           <>
             <strong>Quote and contact requests.</strong> Data you give us (for example, name,
             email, phone and a description of the job), through the channel you choose (form,
-            WhatsApp or email). If you fill in the form, we save your request even if you do not end up
-            sending the message. Purpose: to reply to your request and prepare the quote.
+            WhatsApp or email). If you choose “We contact you” in the form, we save your details when you
+            press “Send”; we save nothing while you type or if you close the form without sending it. Purpose: to reply to your request and prepare the quote.
           </>,
           <>
             <strong>Customer reviews.</strong> Name, profession or company (optional), rating and
@@ -231,7 +232,7 @@ export default function PoliticaPrivacidadPage() {
         applicable legal periods. Reviews, while they are published or until you ask for them to be
         removed. After that, the data is blocked for the legal limitation periods and then deleted.
         The encrypted IP fingerprint used to limit review submissions is automatically deleted after
-        24 hours. The visit record is kept for 30 days, and the counts per province, per hour and of
+        24 hours. The visit record is kept for 1 year, and the counts per province, per hour and of
         link openings, which contain no individual data, for up to 13 months.
       </P>
 

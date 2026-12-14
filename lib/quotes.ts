@@ -11,7 +11,11 @@ export type Quote = {
   contact: string // teléfono o correo que dejó el cliente (puede ir vacío)
   discount: boolean // pidió el descuento de bienvenida
   lang: 'es' | 'en'
-  channel: 'whatsapp' | 'email' // el botón que pulsó
+  // 'whatsapp' / 'email': solicitudes antiguas (el cliente escribía él). 'callback': «Te contactamos nosotros»,
+  // el cliente deja su contacto y pulsa «Enviar».
+  channel: 'whatsapp' | 'email' | 'callback'
+  name?: string // nombre (opcional, solo en 'callback')
+  callTime?: string // cuándo prefiere que lo llamemos (solo en 'callback')
   status: QuoteStatus
 }
 

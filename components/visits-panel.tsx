@@ -23,7 +23,7 @@ const secondaryButton =
 
 const RANGES = [7, 30, 90]
 
-// Últimas visitas: se ven 5 y, con «Ver más», se van sumando de 20 en 20 hasta donde llega el registro (30 días).
+// Últimas visitas: se ven 5 y, con «Ver más», se van sumando de 20 en 20 hasta donde llega el registro (1 año).
 const RECENT_FIRST = 5
 const RECENT_STEP = 20
 
@@ -285,7 +285,7 @@ export function VisitsPanel({ password }: { password: string }) {
             )}
             {history && (
               <span className="text-xs text-muted-foreground">
-                Mostrando {Math.min(shown, history.length)} de {history.length} (se guardan 30 días)
+                Mostrando {Math.min(shown, history.length)} de {history.length} (se guardan 1 año)
               </span>
             )}
           </div>

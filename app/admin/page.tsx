@@ -1142,7 +1142,7 @@ export default function AdminPage() {
         id="admin-contacto"
         n={10}
         title={'Contacto'}
-        desc={'Los formularios de contacto y presupuesto que llegan desde la web. Siempre visible.'}
+        desc={'Las solicitudes «Te contactamos nosotros» que llegan desde el formulario de presupuesto (contacto, hora preferida y detalles). Siempre visible.'}
         open={isOpen('admin-contacto')}
         onToggle={() => toggleSection('admin-contacto')}
       >
