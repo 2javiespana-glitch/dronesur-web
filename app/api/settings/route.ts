@@ -34,6 +34,8 @@ export type PromoWhere = 'main' | 'ual'
 
 export type SiteSettings = {
   promoWhere: PromoWhere
+  promoOn: boolean // interruptor general «Mostrar descuento»: banner, casilla del formulario, cuenta atrás y sección de oportunidad
+  adminLink: boolean // enlace «Admin» visible en el pie de la web
   promoEndsAt: number | null // momento (ms) en que la oferta deja de verse y se acaba su cuenta atrás. null = sin fecha de fin
   promo: boolean
   coverage: boolean
@@ -64,6 +66,8 @@ const EMPTY_PROMO_OVERRIDE: PromoOverride = {
 
 const DEFAULT_SETTINGS: SiteSettings = {
   promoWhere: 'ual',
+  promoOn: true,
+  adminLink: false,
   promoEndsAt: null,
   promo: true,
   coverage: true,
@@ -89,6 +93,8 @@ const BOOLEAN_KEYS = [
   'pilot',
   'showcase',
   'showcaseCarousel',
+  'promoOn',
+  'adminLink',
 ] as const
 
 // Solo se guardan los ajustes conocidos (y con el tipo correcto). Así nadie puede colar
@@ -129,6 +135,8 @@ export async function GET() {
         ...DEFAULT_SETTINGS,
         ...saved,
         promoWhere: saved.promoWhere === 'main' ? 'main' : 'ual',
+        promoOn: saved.promoOn !== false,
+        adminLink: saved.adminLink === true,
         promoEndsAt: cleanEndsAt(saved.promoEndsAt),
         quoteDiscount: normalizeQuoteDiscount(saved.quoteDiscount),
         showcaseText: normalizeShowcaseText(saved.showcaseText),

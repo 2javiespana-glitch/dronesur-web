@@ -1,5 +1,7 @@
 'use client'
 
+import { useEffect, useState } from 'react'
+import Link from 'next/link'
 import { Mail } from 'lucide-react'
 import { useSite } from '@/components/site-provider'
 import { useQuote } from '@/components/quote-modal'
@@ -65,6 +67,22 @@ export function ContactSection() {
 
 export function SiteFooter() {
   const { t } = useSite()
+  // Enlace «Admin»: solo se ve si lo activas en el admin («Botón de admin en la web»). Apagado por defecto.
+  const [showAdmin, setShowAdmin] = useState(false)
+  useEffect(() => {
+    let cancelled = false
+    fetch('/api/public-sections')
+      .then((r) => (r.ok ? r.json() : null))
+      .then((data) => {
+        if (!cancelled) setShowAdmin(data?.adminLink === true)
+      })
+      .catch(() => {
+        // Si falla, el enlace sigue oculto.
+      })
+    return () => {
+      cancelled = true
+    }
+  }, [])
 
   return (
     <footer className="border-t border-border bg-card">
@@ -112,6 +130,14 @@ export function SiteFooter() {
       </div>
       <div className="border-t border-border py-4 text-center text-xs text-muted-foreground">
         © {new Date().getFullYear()} Dronesur{LEGAL.simboloMarca} · @{SITE.instagram} · {t('footer.rights')}
+        {showAdmin && (
+          <>
+            {' · '}
+            <Link href="/admin" className="underline-offset-2 transition hover:text-gold hover:underline">
+              Admin
+            </Link>
+          </>
+        )}
       </div>
     </footer>
   )

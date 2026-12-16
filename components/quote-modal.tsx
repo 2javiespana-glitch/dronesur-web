@@ -10,7 +10,7 @@ import {
 } from 'react'
 import { LegalLink } from '@/components/legal-link'
 import { ArrowLeft, CheckCircle2, Mail, Phone, X } from 'lucide-react'
-import { CATEGORIES, SITE, type Category } from '@/lib/content'
+import { SITE } from '@/lib/content'
 import { trackEvent } from '@/lib/analytics'
 import { useSite } from '@/components/site-provider'
 import { WhatsAppIcon } from '@/components/icons'
@@ -24,7 +24,9 @@ import {
   normalizeQuoteDiscount,
   type QuoteDiscount,
 } from '@/lib/quotes'
-import { cleanEndsAt, promoExpired } from '@/lib/promo-expiry'
+import { cleanEndsAt } from '@/lib/promo-expiry'
+import { usePromoExpired } from '@/components/use-promo-expired'
+import { Countdown } from '@/components/promo-countdown'
 
 type QuoteContextValue = {
   open: (opts?: { service?: string; discount?: boolean; location?: string }) => void
@@ -33,7 +35,7 @@ type QuoteContextValue = {
 const QuoteContext = createContext<QuoteContextValue | null>(null)
 
 export function QuoteProvider({ children }: { children: React.ReactNode }) {
-  const { t, tl, lang, isUal } = useSite()
+  const { t, lang, isUal } = useSite()
   const [isOpen, setIsOpen] = useState(false)
   const dialogRef = useRef<HTMLDivElement>(null)
   useDialogFocus(isOpen, dialogRef)
@@ -44,7 +46,7 @@ export function QuoteProvider({ children }: { children: React.ReactNode }) {
   const [name, setName] = useState('')
   const [phone, setPhone] = useState('')
   const [email, setEmail] = useState('') // opcional: solo de respaldo si el teléfono falla
-  const [contactVia, setContactVia] = useState<'call' | 'whatsapp'>('call')
+  const [contactVia, setContactVia] = useState<'call' | 'whatsapp' | 'email'>('call')
   const [callTime, setCallTime] = useState('') // hora que prefiere, escrita por él en texto libre
   const [province, setProvince] = useState('') // '' | una provincia de la lista | QUOTE_PROVINCE_OTHER
   const [otherPlace, setOtherPlace] = useState('') // si elige «Otro»: de dónde es
@@ -68,11 +70,12 @@ export function QuoteProvider({ children }: { children: React.ReactNode }) {
   const [promoEndsAt, setPromoEndsAt] = useState<number | null>(null)
   // Letra pequeña bajo la casilla del descuento (la escribe el admin; vacío = no se muestra).
   const [finePrintCfg, setFinePrintCfg] = useState<{ es: string; en: string }>({ es: '', en: '' })
-  const [categories, setCategories] = useState<Category[]>(CATEGORIES)
 
   // La casilla solo sale en la cara que hayas elegido en el admin («mostrar en la web principal» o «en /ual»).
   // Se comprueba aquí, no solo al cargar, porque este formulario sigue montado al pasar de una cara a otra.
-  const offerEnabled = promoHere && discountCfg !== null && !promoExpired(promoEndsAt)
+  // `usePromoExpired` se vuelve true solo cuando llega la hora de fin, aunque el formulario esté abierto: la casilla desaparece sola.
+  const promoGone = usePromoExpired(promoEndsAt)
+  const offerEnabled = promoHere && discountCfg !== null && !promoGone
   // Solo cuenta como «pedir descuento» si la casilla está activada en el admin y marcada.
   const discountOn = offerEnabled && discount
   const custom = (es: string | undefined, en: string | undefined) => ((lang === 'en' ? en : es) ?? '').trim()
@@ -92,23 +95,6 @@ export function QuoteProvider({ children }: { children: React.ReactNode }) {
     setIsOpen(true)
   }
 
-  // Al abrir el formulario, carga las categorías reales (las creadas u ocultadas desde el admin).
-  useEffect(() => {
-    if (!isOpen) return
-    let cancelled = false
-    fetch('/api/categories', { cache: 'no-store' })
-      .then((r) => (r.ok ? r.json() : null))
-      .then((data) => {
-        if (!cancelled && Array.isArray(data)) setCategories(data)
-      })
-      .catch(() => {
-        // Si falla, se muestran las categorías de siempre.
-      })
-    return () => {
-      cancelled = true
-    }
-  }, [isOpen])
-
   // Al abrir el formulario, lee los ajustes de la casilla de descuento (activada/desactivada y sus textos).
   useEffect(() => {
     if (!isOpen) return
@@ -118,7 +104,8 @@ export function QuoteProvider({ children }: { children: React.ReactNode }) {
       .then((data) => {
         if (cancelled) return
         setDiscountCfg(normalizeQuoteDiscount(data?.quoteDiscount))
-        setPromoHere((data?.promoWhere === 'main' ? 'main' : 'ual') === (isUal ? 'ual' : 'main'))
+        // Solo sale si el interruptor «Mostrar descuento» del admin está activo y es la cara elegida.
+        setPromoHere(data?.promoOn !== false && (data?.promoWhere === 'main' ? 'main' : 'ual') === (isUal ? 'ual' : 'main'))
         setPromoEndsAt(cleanEndsAt(data?.promoEndsAt))
         const po = data?.promoOverride
         setFinePrintCfg({
@@ -189,7 +176,7 @@ export function QuoteProvider({ children }: { children: React.ReactNode }) {
   // Medición (solo con cookies aceptadas): se envía el canal elegido y el nombre del servicio de la lista.
   // Nunca la localidad, los detalles ni el contacto, que escribe el visitante.
   const trackLead = (method: 'whatsapp' | 'email' | 'callback') =>
-    trackEvent('generate_lead', { method, ...(service ? { service } : {}) })
+    trackEvent('generate_lead', { method })
 
   // «Pide tu presupuesto»: se abre WhatsApp con el mensaje ya escrito. No se guarda nada en el servidor:
   // el mensaje lo envía el propio cliente.
@@ -248,6 +235,10 @@ export function QuoteProvider({ children }: { children: React.ReactNode }) {
           ? 'Escribe un teléfono válido (9 cifras o más) para poder contactarte.'
           : 'Please enter a valid phone number (9+ digits) so we can contact you.',
       )
+      return
+    }
+    if (contactVia === 'email' && !email.trim()) {
+      setSendError(es ? 'Escribe tu correo para que podamos escribirte.' : 'Please enter your email so we can write to you.')
       return
     }
     if (email.trim() && !EMAIL_OK.test(email.trim())) {
@@ -337,16 +328,15 @@ export function QuoteProvider({ children }: { children: React.ReactNode }) {
       <label className="mb-1.5 block text-sm font-medium" htmlFor={`${idPrefix}-service`}>
         {t('wa.service')}
       </label>
-      <select id={`${idPrefix}-service`} value={service} onChange={(e) => setService(e.target.value)} className={inputCls}>
-        <option value="">{t('wa.selectPlaceholder')}</option>
-        {categories
-          .filter((c) => c.visible !== false)
-          .map((c) => (
-            <option key={c.slug} value={tl(c.title)}>
-              {tl(c.title)}
-            </option>
-          ))}
-      </select>
+      <input
+        id={`${idPrefix}-service`}
+        type="text"
+        value={service}
+        onChange={(e) => setService(e.target.value)}
+        maxLength={80}
+        className={inputCls}
+        placeholder={es ? 'Ej.: evento, propiedades, deportes…' : 'E.g.: event, properties, sports…'}
+      />
     </div>
   )
 
@@ -374,6 +364,7 @@ export function QuoteProvider({ children }: { children: React.ReactNode }) {
       />
       <span className="min-w-0">
         <span className="block text-sm font-medium text-foreground">{discountLabel}</span>
+        {typeof promoEndsAt === 'number' && <Countdown endsAt={promoEndsAt} en={lang === 'en'} compact />}
         {finePrint && (
           <span className="mt-1 block whitespace-pre-line text-xs font-normal text-muted-foreground">{finePrint}</span>
         )}
@@ -606,7 +597,8 @@ export function QuoteProvider({ children }: { children: React.ReactNode }) {
 
                   <div>
                     <label className="mb-1.5 block text-sm font-medium" htmlFor="c-email">
-                      {es ? 'Déjenos su correo (opcional)' : 'Leave us your email (optional)'}
+                      {es ? 'Déjanos tu correo' : 'Leave us your email'}
+                      {contactVia === 'email' ? requiredMark : es ? ' (opcional)' : ' (optional)'}
                     </label>
                     <input
                       id="c-email"
@@ -620,24 +612,34 @@ export function QuoteProvider({ children }: { children: React.ReactNode }) {
                       placeholder="tu@correo.com"
                     />
                     <p className="mt-1 text-xs text-muted-foreground">
-                      {es
-                        ? 'Solo lo usaremos como respaldo, por si no conseguimos contactar contigo por teléfono.'
-                        : 'We will only use it as a backup, in case we cannot reach you by phone.'}
+                      {contactVia === 'email'
+                        ? es
+                          ? 'Te escribiremos a este correo con tu presupuesto.'
+                          : 'We will write to you at this address with your quote.'
+                        : es
+                          ? 'Solo lo usaremos como respaldo, por si no conseguimos contactar contigo.'
+                          : 'We will only use it as a backup, in case we cannot reach you.'}
                     </p>
                   </div>
 
                   <div>
                     <label className="mb-1.5 block text-sm font-medium" htmlFor="c-via">
                       {es ? '¿Cómo prefieres que te contactemos?' : 'How would you like us to contact you?'}
+                      {requiredMark}
                     </label>
                     <select
                       id="c-via"
+                      required
+                      aria-required="true"
                       value={contactVia}
-                      onChange={(e) => setContactVia(e.target.value === 'whatsapp' ? 'whatsapp' : 'call')}
+                      onChange={(e) =>
+                        setContactVia(e.target.value === 'whatsapp' ? 'whatsapp' : e.target.value === 'email' ? 'email' : 'call')
+                      }
                       className={inputCls}
                     >
                       <option value="call">{es ? 'Con una llamada' : 'By phone call'}</option>
                       <option value="whatsapp">{es ? 'Por WhatsApp' : 'By WhatsApp'}</option>
+                      <option value="email">{es ? 'Por correo' : 'By email'}</option>
                     </select>
                   </div>
 

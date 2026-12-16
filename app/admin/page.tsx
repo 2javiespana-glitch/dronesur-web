@@ -20,6 +20,7 @@ import {
 } from '@/lib/quotes'
 import { translate } from '@/lib/content'
 import { EMPTY_SHOWCASE_TEXT, SHOWCASE_LIMITS, normalizeShowcaseText, type ShowcaseText } from '@/lib/showcase'
+import { madridInputFromMs, msFromMadridInput, PROMO_TZ } from '@/lib/promo-expiry'
 import { AutoSaveStatus, flushAllAutosaves, useAutoSave } from '@/lib/use-autosave'
 
 type Review = {
@@ -161,6 +162,8 @@ export default function AdminPage() {
   type SiteSettings = {
     promoWhere: 'main' | 'ual' // dónde se ve la oferta: web principal o /ual (siempre en una de las dos)
     promoEndsAt: number | null // fin programado de la oferta (ms). null = sin fecha de fin
+    promoOn: boolean // interruptor general «Mostrar descuento» (banner + formulario + cuenta atrás)
+    adminLink: boolean // enlace «Admin» visible en el pie de la web
     promo: boolean
     coverage: boolean
     guarantee: boolean
@@ -177,6 +180,8 @@ export default function AdminPage() {
   const DEFAULT_SETTINGS: SiteSettings = {
     promoWhere: 'ual',
     promoEndsAt: null,
+    promoOn: true,
+    adminLink: false,
     promo: true,
     coverage: true,
     guarantee: true,
@@ -240,26 +245,31 @@ export default function AdminPage() {
     }
   }
 
-  // Fin programado de la oferta. El campo de fecha trabaja en la hora de tu dispositivo.
-  const pad2 = (n: number) => String(n).padStart(2, '0')
-  const toLocalInput = (ms: number | null) => {
-    if (typeof ms !== 'number') return ''
-    const d = new Date(ms)
-    return `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}T${pad2(d.getHours())}:${pad2(d.getMinutes())}`
+  // Fin programado de la oferta. El campo de fecha trabaja SIEMPRE en hora de España (Madrid), desde donde entres.
+  // Lo que escribes es un borrador: no se guarda hasta que pulsas «Guardar fecha» (o lo descartas con «Cancelar»).
+  const [endsDraft, setEndsDraft] = useState<string | null>(null) // null = no estás editando
+  const savedEnds = madridInputFromMs(settings.promoEndsAt)
+  const endsValue = endsDraft ?? savedEnds
+  const endsDirty = endsDraft !== null && endsDraft !== savedEnds
+  const endsDraftMs = endsDraft ? msFromMadridInput(endsDraft) : null
+  const saveEnds = async () => {
+    if (endsDraftMs === null) return
+    await saveSettings({ ...settings, promoEndsAt: endsDraftMs })
+    setEndsDraft(null)
   }
-  const setPromoEndsAt = (value: string) => {
-    const ms = value ? new Date(value).getTime() : NaN
-    saveSettings({ ...settings, promoEndsAt: Number.isFinite(ms) ? ms : null })
+  const clearEnds = async () => {
+    await saveSettings({ ...settings, promoEndsAt: null })
+    setEndsDraft(null)
   }
   const endsInfo = (() => {
     const ms = settings.promoEndsAt
     if (typeof ms !== 'number') return null
-    const when = new Date(ms).toLocaleString('es-ES', { dateStyle: 'full', timeStyle: 'short' })
+    const when = new Date(ms).toLocaleString('es-ES', { dateStyle: 'full', timeStyle: 'short', timeZone: PROMO_TZ })
     const left = ms - Date.now()
-    if (left <= 0) return { over: true, text: `Esa fecha ya pasó (${when}): la oferta NO se ve ahora en la web. Pon una fecha futura o quita la fecha.` }
+    if (left <= 0) return { over: true, text: `Esa fecha ya pasó (${when}, hora de España): la oferta NO se ve ahora en la web. Pon una fecha futura o quita la fecha.` }
     const days = Math.floor(left / 86400000)
     const hours = Math.floor((left % 86400000) / 3600000)
-    return { over: false, text: `La oferta se ve hasta el ${when} (quedan ${days} d ${hours} h).` }
+    return { over: false, text: `La oferta se ve hasta el ${when} (hora de España). Quedan ${days} d ${hours} h.` }
   })()
 
   // Cambia un campo de la casilla de descuento (se guarda solo; el interruptor guarda al instante).
@@ -407,6 +417,7 @@ export default function AdminPage() {
     { id: 'admin-contacto', label: 'Contacto' },
     { id: 'admin-visitas', label: 'Visitas' },
     { id: 'admin-enlaces', label: 'Carteles' },
+    { id: 'admin-boton', label: 'Botón de admin' },
   ]
 
   // Si entras con una dirección tipo /admin#admin-visitas, ese apartado se abre solo.
@@ -516,6 +527,25 @@ export default function AdminPage() {
         open={isOpen('admin-descuento')}
         onToggle={() => toggleSection('admin-descuento')}
       >
+        {/* Interruptor general: un solo botón para la web y para el formulario de presupuesto */}
+        <label className="mt-4 flex items-center gap-2.5 rounded-xl border border-[var(--gold)]/40 bg-card px-4 py-3 text-sm font-semibold transition hover:bg-muted">
+          <input
+            type="checkbox"
+            checked={settings.promoOn}
+            onChange={(e) => saveSettings({ ...settings, promoOn: e.target.checked })}
+            disabled={settingsSaving}
+            className="h-4 w-4 rounded border-input accent-[var(--gold)]"
+          />
+          Mostrar descuento
+          <span className="ml-auto text-xs font-normal text-muted-foreground">
+            {settingsSaving ? 'Guardando…' : settingsSaved ? 'Guardado ✓' : settings.promoOn ? 'Activado' : 'Desactivado'}
+          </span>
+        </label>
+        <p className="mt-2 text-xs text-muted-foreground">
+          Un solo botón para todo: si está activado, el descuento se ve en la web (banner, cuenta atrás y menú) y también
+          como casilla en el formulario de presupuesto. Si lo desactivas, o llega la fecha de fin, desaparece de los dos sitios.
+        </p>
+
         {/* Selector: dónde sale el descuento. Siempre está en uno de los dos sitios. */}
         <div className="mt-4 rounded-2xl border border-border bg-card p-5">
           <p className="text-sm font-bold">¿Dónde se ve el descuento?</p>
@@ -573,22 +603,42 @@ export default function AdminPage() {
           <p className="mt-1 text-xs text-muted-foreground">
             Pon el día y la hora en que acaba. Mientras tanto, el cliente ve una cuenta atrás en el banner. Cuando
             llega a cero, la oferta desaparece sola de la web: el banner, la casilla del formulario, la sección de
-            oportunidad y el enlace «Promociones» del menú. La hora es la de tu dispositivo. Sin fecha, la oferta no
+            oportunidad y el enlace «Promociones» del menú. La hora es siempre la de España (Madrid), estés donde estés. Sin fecha, la oferta no
             caduca.
           </p>
           <div className="mt-4 flex flex-wrap items-center gap-3">
             <input
               type="datetime-local"
-              value={toLocalInput(settings.promoEndsAt)}
-              onChange={(e) => setPromoEndsAt(e.target.value)}
+              value={endsValue}
+              onChange={(e) => setEndsDraft(e.target.value)}
               disabled={settingsSaving}
-              aria-label="Fecha y hora de fin de la oferta"
+              aria-label="Fecha y hora de fin de la oferta (hora de España)"
               className="rounded-lg border border-input bg-background px-3 py-2.5 text-sm outline-none focus:border-[var(--gold)] focus:ring-1 focus:ring-[var(--gold)]"
             />
-            {settings.promoEndsAt !== null && (
+            {endsDirty && (
+              <>
+                <button
+                  type="button"
+                  onClick={() => void saveEnds()}
+                  disabled={settingsSaving || endsDraftMs === null}
+                  className="rounded-full bg-[var(--gold)] px-5 py-2 text-sm font-semibold text-[var(--gold-foreground)] transition hover:bg-[var(--gold-soft)] disabled:opacity-60"
+                >
+                  Guardar fecha
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setEndsDraft(null)}
+                  disabled={settingsSaving}
+                  className="rounded-full border border-border px-5 py-2 text-sm font-semibold transition hover:border-[var(--gold)] hover:text-gold disabled:opacity-60"
+                >
+                  Cancelar
+                </button>
+              </>
+            )}
+            {!endsDirty && settings.promoEndsAt !== null && (
               <button
                 type="button"
-                onClick={() => setPromoEndsAt('')}
+                onClick={() => void clearEnds()}
                 disabled={settingsSaving}
                 className="rounded-full border border-border px-4 py-2 text-sm font-semibold transition hover:border-[var(--gold)] hover:text-gold disabled:opacity-60"
               >
@@ -596,6 +646,11 @@ export default function AdminPage() {
               </button>
             )}
           </div>
+          {endsDirty && (
+            <p className="mt-2 text-xs font-semibold text-gold">
+              Cambio sin guardar: pulsa «Guardar fecha» para que se aplique, o «Cancelar» para dejarlo como estaba.
+            </p>
+          )}
           <p className={`mt-3 text-xs ${endsInfo?.over ? 'font-semibold text-destructive' : 'text-muted-foreground'}`}>
             {endsInfo ? endsInfo.text : 'Ahora mismo la oferta no tiene fecha de fin.'}
           </p>
@@ -806,7 +861,7 @@ export default function AdminPage() {
           Esta sección empieza <span className="font-semibold text-foreground">oculta</span>. Prepara los textos y las
           fotos de abajo y, cuando esté lista, marca la casilla para que se vea en la web.
         </p>
-        {visibilityToggle('showcase', 'Sección de oportunidad')}
+        {visibilityToggle('showcase', 'Sección de oportunidad (solo se ve si «Mostrar descuento» está activado)')}
         {visibilityToggle('showcaseCarousel', 'Carrusel de fotos', 'Mostrar dentro de la sección')}
         {!settings.showcase && settings.showcaseCarousel && (
           <p className="mt-2 text-xs text-muted-foreground">
@@ -1229,6 +1284,58 @@ export default function AdminPage() {
         onToggle={() => toggleSection('admin-enlaces')}
       >
         <LinksPanel password={pass} />
+      </AdminAccordion>
+
+      {/* 13 · BOTÓN DE ADMIN EN LA WEB */}
+      <AdminAccordion
+        id="admin-boton"
+        n={13}
+        title={'Mostrar botón de admin en la web'}
+        desc={'Muestra u oculta el enlace «Admin» que sale al final de la web (en el pie). Por defecto está oculto.'}
+        open={isOpen('admin-boton')}
+        onToggle={() => toggleSection('admin-boton')}
+      >
+        <div className="mt-4 rounded-2xl border border-border bg-card p-5">
+          <p className="text-sm font-bold">Enlace «Admin» en el pie de la web</p>
+          <p className="mt-1 text-xs text-muted-foreground">
+            Si lo muestras, cualquiera verá el enlace, pero para entrar sigue haciendo falta la contraseña. El cambio
+            puede tardar hasta 1 minuto en verse en la web.
+          </p>
+          <div
+            role="radiogroup"
+            aria-label="Mostrar u ocultar el botón de admin"
+            className="mt-4 grid max-w-xs grid-cols-2 gap-1 rounded-full border border-border bg-muted p-1"
+          >
+            {(
+              [
+                { value: true, label: 'Mostrar' },
+                { value: false, label: 'Ocultar' },
+              ] as const
+            ).map((opt) => {
+              const active = settings.adminLink === opt.value
+              return (
+                <button
+                  key={opt.label}
+                  type="button"
+                  role="radio"
+                  aria-checked={active}
+                  onClick={() => !active && saveSettings({ ...settings, adminLink: opt.value })}
+                  disabled={settingsSaving}
+                  className={`rounded-full px-3 py-2.5 text-sm font-semibold transition disabled:opacity-60 ${
+                    active ? 'bg-[var(--gold)] text-[var(--gold-foreground)] shadow' : 'text-muted-foreground hover:text-foreground'
+                  }`}
+                >
+                  {opt.label}
+                </button>
+              )
+            })}
+          </div>
+          <p className="mt-3 text-xs text-muted-foreground">
+            Ahora mismo está{' '}
+            <span className="font-semibold text-foreground">{settings.adminLink ? 'visible' : 'oculto'}</span>.{' '}
+            {settingsSaving ? 'Guardando…' : settingsSaved ? 'Guardado ✓' : ''}
+          </p>
+        </div>
       </AdminAccordion>
       </div>
     </main>

@@ -129,7 +129,7 @@ export async function loadHomeData({ ual = false }: { ual?: boolean } = {}): Pro
   const promoWhere = savedSettings?.promoWhere === 'main' ? 'main' : 'ual'
   const promoEndsAt = cleanEndsAt(savedSettings?.promoEndsAt)
   // Si la oferta tiene fecha de fin y ya ha pasado, desaparece entera (banner, casilla y sección de oportunidad).
-  const promoHere = promoWhere === (ual ? 'ual' : 'main') && !promoExpired(promoEndsAt)
+  const promoHere = promoWhere === (ual ? 'ual' : 'main') && savedSettings?.promoOn !== false && !promoExpired(promoEndsAt)
   settings.promo = promoHere
 
   let promoOverride: PromoOverride | null = null

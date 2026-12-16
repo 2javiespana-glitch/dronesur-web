@@ -27,7 +27,9 @@ export async function GET(req: Request) {
   const promoWhere = saved.promoWhere === 'main' ? 'main' : 'ual'
   const endsAt = cleanEndsAt(saved.promoEndsAt)
   // Si la oferta ya ha caducado, no sale. Si tiene fecha de fin, se manda para que la cabecera la oculte a la hora justa.
-  out.promo = promoWhere === face && !promoExpired(endsAt)
+  out.promo = promoWhere === face && saved.promoOn !== false && !promoExpired(endsAt)
+  // Enlace «Admin» del pie de la web: apagado salvo que lo actives en el admin.
+  out.adminLink = saved.adminLink === true
   out.promoEndsAt = endsAt
 
   return NextResponse.json(out, {
