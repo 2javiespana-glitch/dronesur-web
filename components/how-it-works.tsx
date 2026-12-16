@@ -1,14 +1,13 @@
 'use client'
 
+import { ListChecks } from 'lucide-react'
 import { useSite } from '@/components/site-provider'
-import { useQuote } from '@/components/quote-modal'
 
 // «¿Cómo funciona?»: tres pasos para quitar la duda de qué pasa después de pedir presupuesto.
-// Va dentro de la ventanita «Dónde volamos» (components/coverage-services.tsx), debajo de las provincias,
-// con el botón de presupuesto al final.
-export function HowItWorksCompact() {
+// Es una ventanita igual que la de «Dónde volamos» y va justo encima de ella
+// (ver components/coverage-services.tsx). No lleva botón: el de presupuesto ya sale en otros sitios de la web.
+export function HowItWorksCard() {
   const { lang } = useSite()
-  const { open } = useQuote()
   const en = lang === 'en'
 
   const steps = en
@@ -42,33 +41,30 @@ export function HowItWorksCompact() {
       ]
 
   return (
-    <div id="como-funciona" className="mt-8 border-t border-border pt-6">
-      <h4 className="text-lg font-bold">{en ? 'How does it work?' : '¿Cómo funciona?'}</h4>
-      <p className="mt-1 text-sm text-muted-foreground">
+    <div id="como-funciona" className="rounded-2xl border border-border bg-card p-8">
+      <div className="flex items-center gap-3">
+        <span className="flex h-11 w-11 items-center justify-center rounded-full bg-[var(--gold)]/15 text-gold">
+          <ListChecks className="h-5 w-5" />
+        </span>
+        <h3 className="text-xl font-bold">{en ? 'How does it work?' : '¿Cómo funciona?'}</h3>
+      </div>
+      <p className="mt-4 text-muted-foreground">
         {en ? 'Ordering your aerial video or photos is simple.' : 'Pedir tu vídeo o tus fotos aéreas es muy sencillo.'}
       </p>
 
-      <ol className="mt-5 space-y-4">
+      <ol className="mt-6 grid gap-6 md:grid-cols-3">
         {steps.map((s, i) => (
           <li key={s.title} className="flex items-start gap-3">
             <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[var(--gold)] text-sm font-extrabold text-[var(--gold-foreground)]">
               {i + 1}
             </span>
             <div className="min-w-0">
-              <h5 className="text-sm font-bold">{s.title}</h5>
+              <h4 className="text-sm font-bold">{s.title}</h4>
               <p className="mt-0.5 text-sm leading-relaxed text-muted-foreground">{s.text}</p>
             </div>
           </li>
         ))}
       </ol>
-
-      <button
-        type="button"
-        onClick={() => open({ discount: true })}
-        className="mt-6 rounded-full bg-[var(--gold)] px-7 py-3 text-sm font-semibold text-[var(--gold-foreground)] shadow-lg transition hover:bg-[var(--gold-soft)]"
-      >
-        {en ? 'Request a quote' : 'Pedir presupuesto'}
-      </button>
     </div>
   )
 }
