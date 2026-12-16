@@ -3,6 +3,7 @@ import { readJSON, updateJSON } from '@/lib/kv'
 import { fail, serverError, requireAdmin } from '@/lib/api'
 import { DEFAULT_QUOTE_DISCOUNT, normalizeQuoteDiscount, type QuoteDiscount } from '@/lib/quotes'
 import { EMPTY_SHOWCASE_TEXT, normalizeShowcaseText, type ShowcaseText } from '@/lib/showcase'
+import { cleanEndsAt } from '@/lib/promo-expiry'
 
 // Guarda qué secciones de la web están visibles u ocultas (lo que se controla desde
 // el panel de admin, apartado "Qué se ve en la web").
@@ -33,6 +34,7 @@ export type PromoWhere = 'main' | 'ual'
 
 export type SiteSettings = {
   promoWhere: PromoWhere
+  promoEndsAt: number | null // momento (ms) en que la oferta deja de verse y se acaba su cuenta atrás. null = sin fecha de fin
   promo: boolean
   coverage: boolean
   guarantee: boolean
@@ -62,6 +64,7 @@ const EMPTY_PROMO_OVERRIDE: PromoOverride = {
 
 const DEFAULT_SETTINGS: SiteSettings = {
   promoWhere: 'ual',
+  promoEndsAt: null,
   promo: true,
   coverage: true,
   guarantee: true,
@@ -94,6 +97,8 @@ function sanitizeSettings(input: unknown): Partial<SiteSettings> {
   const src = (input && typeof input === 'object' ? input : {}) as Record<string, unknown>
   const out: Partial<SiteSettings> = {}
   if (src.promoWhere === 'main' || src.promoWhere === 'ual') out.promoWhere = src.promoWhere
+  // Fecha de fin de la oferta: un número válido, o null para quitarla. Si no viene, no se toca.
+  if ('promoEndsAt' in src) out.promoEndsAt = cleanEndsAt(src.promoEndsAt)
   for (const key of BOOLEAN_KEYS) {
     if (typeof src[key] === 'boolean') out[key] = src[key] as boolean
   }
@@ -124,6 +129,7 @@ export async function GET() {
         ...DEFAULT_SETTINGS,
         ...saved,
         promoWhere: saved.promoWhere === 'main' ? 'main' : 'ual',
+        promoEndsAt: cleanEndsAt(saved.promoEndsAt),
         quoteDiscount: normalizeQuoteDiscount(saved.quoteDiscount),
         showcaseText: normalizeShowcaseText(saved.showcaseText),
       },

@@ -2,6 +2,7 @@ import { readJSONPublic } from '@/lib/kv'
 import { readCategoriesPublic } from '@/lib/categories-db'
 import { CATEGORIES, type Category, type VideoItem } from '@/lib/content'
 import { normalizeContent, type SiteContent } from '@/lib/site-content'
+import { cleanEndsAt, promoExpired } from '@/lib/promo-expiry'
 import type { MediaItem } from '@/lib/media-admin'
 import { SHOWCASE_CATEGORY, SHOWCASE_MAX_ITEMS, normalizeShowcaseText, type ShowcaseData, type ShowcaseSlide } from '@/lib/showcase'
 
@@ -42,6 +43,7 @@ export type HomeData = {
   categories: Category[] // solo las visibles
   settings: SectionToggles
   promoOverride: PromoOverride | null
+  promoEndsAt: number | null // fin programado de la oferta (null = sin fecha). Solo llega si la oferta se ve en esta cara
   content: SiteContent
   showcase: ShowcaseData | null // sección «oportunidad» (null = oculta)
 }
@@ -125,7 +127,9 @@ export async function loadHomeData({ ual = false }: { ual?: boolean } = {}): Pro
   }
   // ¿La oferta sale en esta cara? Siempre sale en una de las dos (la que elijas en el admin).
   const promoWhere = savedSettings?.promoWhere === 'main' ? 'main' : 'ual'
-  const promoHere = promoWhere === (ual ? 'ual' : 'main')
+  const promoEndsAt = cleanEndsAt(savedSettings?.promoEndsAt)
+  // Si la oferta tiene fecha de fin y ya ha pasado, desaparece entera (banner, casilla y sección de oportunidad).
+  const promoHere = promoWhere === (ual ? 'ual' : 'main') && !promoExpired(promoEndsAt)
   settings.promo = promoHere
 
   let promoOverride: PromoOverride | null = null
@@ -163,6 +167,7 @@ export async function loadHomeData({ ual = false }: { ual?: boolean } = {}): Pro
     categories: visibleCategories,
     settings,
     promoOverride,
+    promoEndsAt: promoHere ? promoEndsAt : null,
     content: normalizeContent(savedContent),
     showcase,
   }

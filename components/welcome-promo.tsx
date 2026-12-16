@@ -1,11 +1,50 @@
 'use client'
 
+import { useEffect, useState } from 'react'
 import { Sparkles } from 'lucide-react'
 import { useSite } from '@/components/site-provider'
 import { useQuote } from '@/components/quote-modal'
 import type { PromoOverride } from '@/lib/home-data'
 
-export function WelcomePromo({ override }: { override: PromoOverride | null }) {
+// Cuenta atrás hasta el fin de la oferta (se programa en el admin). Se dibuja solo en el navegador (empieza vacía)
+// para que no desajuste lo que el servidor ya mandó. Cuando llega a cero, la portada oculta la oferta entera.
+function Countdown({ endsAt, en }: { endsAt: number; en: boolean }) {
+  const [left, setLeft] = useState<number | null>(null)
+
+  useEffect(() => {
+    const tick = () => setLeft(Math.max(0, endsAt - Date.now()))
+    tick()
+    const id = window.setInterval(tick, 1000)
+    return () => window.clearInterval(id)
+  }, [endsAt])
+
+  if (left === null) return null
+  const total = Math.floor(left / 1000)
+  const units = [
+    { value: Math.floor(total / 86400), label: en ? 'days' : 'días' },
+    { value: Math.floor((total % 86400) / 3600), label: en ? 'hours' : 'horas' },
+    { value: Math.floor((total % 3600) / 60), label: en ? 'min' : 'min' },
+    { value: total % 60, label: en ? 'sec' : 'seg' },
+  ]
+
+  return (
+    <div className="mt-5">
+      <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+        {en ? 'The offer ends in' : 'La oferta termina en'}
+      </p>
+      <div role="timer" aria-live="off" className="mt-2 grid max-w-xs grid-cols-4 gap-2">
+        {units.map((u) => (
+          <div key={u.label} className="rounded-xl border border-[var(--gold)]/40 bg-background/60 px-2 py-2 text-center">
+            <p className="text-2xl font-extrabold tabular-nums text-gold">{String(u.value).padStart(2, '0')}</p>
+            <p className="text-[11px] text-muted-foreground">{u.label}</p>
+          </div>
+        ))}
+      </div>
+    </div>
+  )
+}
+
+export function WelcomePromo({ override, endsAt }: { override: PromoOverride | null; endsAt?: number | null }) {
   const { t, lang } = useSite()
   const { open } = useQuote()
   // Insignia, título y botón: si los dejas en blanco en el admin, se usa el texto de siempre.
@@ -45,6 +84,7 @@ export function WelcomePromo({ override }: { override: PromoOverride | null }) {
                   {text}
                 </p>
               )}
+              {typeof endsAt === 'number' && <Countdown endsAt={endsAt} en={lang === 'en'} />}
               {finePrint && (
                 <p className="mt-3 whitespace-pre-line text-pretty text-xs text-muted-foreground/80">
                   {finePrint}

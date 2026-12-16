@@ -160,6 +160,7 @@ export default function AdminPage() {
 
   type SiteSettings = {
     promoWhere: 'main' | 'ual' // dónde se ve la oferta: web principal o /ual (siempre en una de las dos)
+    promoEndsAt: number | null // fin programado de la oferta (ms). null = sin fecha de fin
     promo: boolean
     coverage: boolean
     guarantee: boolean
@@ -175,6 +176,7 @@ export default function AdminPage() {
   }
   const DEFAULT_SETTINGS: SiteSettings = {
     promoWhere: 'ual',
+    promoEndsAt: null,
     promo: true,
     coverage: true,
     guarantee: true,
@@ -237,6 +239,28 @@ export default function AdminPage() {
       setSettingsSaving(false)
     }
   }
+
+  // Fin programado de la oferta. El campo de fecha trabaja en la hora de tu dispositivo.
+  const pad2 = (n: number) => String(n).padStart(2, '0')
+  const toLocalInput = (ms: number | null) => {
+    if (typeof ms !== 'number') return ''
+    const d = new Date(ms)
+    return `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}T${pad2(d.getHours())}:${pad2(d.getMinutes())}`
+  }
+  const setPromoEndsAt = (value: string) => {
+    const ms = value ? new Date(value).getTime() : NaN
+    saveSettings({ ...settings, promoEndsAt: Number.isFinite(ms) ? ms : null })
+  }
+  const endsInfo = (() => {
+    const ms = settings.promoEndsAt
+    if (typeof ms !== 'number') return null
+    const when = new Date(ms).toLocaleString('es-ES', { dateStyle: 'full', timeStyle: 'short' })
+    const left = ms - Date.now()
+    if (left <= 0) return { over: true, text: `Esa fecha ya pasó (${when}): la oferta NO se ve ahora en la web. Pon una fecha futura o quita la fecha.` }
+    const days = Math.floor(left / 86400000)
+    const hours = Math.floor((left % 86400000) / 3600000)
+    return { over: false, text: `La oferta se ve hasta el ${when} (quedan ${days} d ${hours} h).` }
+  })()
 
   // Cambia un campo de la casilla de descuento (se guarda solo; el interruptor guarda al instante).
   const setQuoteDiscount = (patch: Partial<QuoteDiscount>) =>
@@ -352,7 +376,7 @@ export default function AdminPage() {
 
   // Casilla "mostrar / ocultar" de cada sección de la página principal.
   const visibilityToggle = (
-    key: Exclude<keyof SiteSettings, 'promoWhere' | 'promoOverride' | 'quoteDiscount' | 'showcaseText'>,
+    key: Exclude<keyof SiteSettings, 'promoWhere' | 'promoEndsAt' | 'promoOverride' | 'quoteDiscount' | 'showcaseText'>,
     label: string,
     prefix = 'Mostrar en la web',
   ) => (
@@ -540,6 +564,40 @@ export default function AdminPage() {
             </span>
             .{' '}
             {settingsSaving ? 'Guardando…' : settingsSaved ? 'Guardado ✓' : ''}
+          </p>
+        </div>
+
+        {/* Programar el fin de la oferta: cuenta atrás visible para el cliente; al llegar a cero, la oferta desaparece sola */}
+        <div className="mt-4 rounded-2xl border border-border bg-card p-5">
+          <p className="text-sm font-bold">Programar el fin de la oferta (opcional)</p>
+          <p className="mt-1 text-xs text-muted-foreground">
+            Pon el día y la hora en que acaba. Mientras tanto, el cliente ve una cuenta atrás en el banner. Cuando
+            llega a cero, la oferta desaparece sola de la web: el banner, la casilla del formulario, la sección de
+            oportunidad y el enlace «Promociones» del menú. La hora es la de tu dispositivo. Sin fecha, la oferta no
+            caduca.
+          </p>
+          <div className="mt-4 flex flex-wrap items-center gap-3">
+            <input
+              type="datetime-local"
+              value={toLocalInput(settings.promoEndsAt)}
+              onChange={(e) => setPromoEndsAt(e.target.value)}
+              disabled={settingsSaving}
+              aria-label="Fecha y hora de fin de la oferta"
+              className="rounded-lg border border-input bg-background px-3 py-2.5 text-sm outline-none focus:border-[var(--gold)] focus:ring-1 focus:ring-[var(--gold)]"
+            />
+            {settings.promoEndsAt !== null && (
+              <button
+                type="button"
+                onClick={() => setPromoEndsAt('')}
+                disabled={settingsSaving}
+                className="rounded-full border border-border px-4 py-2 text-sm font-semibold transition hover:border-[var(--gold)] hover:text-gold disabled:opacity-60"
+              >
+                Quitar la fecha de fin
+              </button>
+            )}
+          </div>
+          <p className={`mt-3 text-xs ${endsInfo?.over ? 'font-semibold text-destructive' : 'text-muted-foreground'}`}>
+            {endsInfo ? endsInfo.text : 'Ahora mismo la oferta no tiene fecha de fin.'}
           </p>
         </div>
         {settingsError && <p className="mt-2 text-sm text-destructive">{settingsError}</p>}

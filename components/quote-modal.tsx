@@ -24,6 +24,7 @@ import {
   normalizeQuoteDiscount,
   type QuoteDiscount,
 } from '@/lib/quotes'
+import { cleanEndsAt, promoExpired } from '@/lib/promo-expiry'
 
 type QuoteContextValue = {
   open: (opts?: { service?: string; discount?: boolean; location?: string }) => void
@@ -63,13 +64,15 @@ export function QuoteProvider({ children }: { children: React.ReactNode }) {
   const [discountCfg, setDiscountCfg] = useState<QuoteDiscount | null>(null)
   // ¿La oferta está elegida para esta cara (web principal o /ual)? Lo decide el admin. Hasta cargar, no se muestra.
   const [promoHere, setPromoHere] = useState(false)
+  // Fin programado de la oferta (null = sin fecha). Pasada esa hora, la casilla del descuento deja de salir.
+  const [promoEndsAt, setPromoEndsAt] = useState<number | null>(null)
   // Letra pequeña bajo la casilla del descuento (la escribe el admin; vacío = no se muestra).
   const [finePrintCfg, setFinePrintCfg] = useState<{ es: string; en: string }>({ es: '', en: '' })
   const [categories, setCategories] = useState<Category[]>(CATEGORIES)
 
   // La casilla solo sale en la cara que hayas elegido en el admin («mostrar en la web principal» o «en /ual»).
   // Se comprueba aquí, no solo al cargar, porque este formulario sigue montado al pasar de una cara a otra.
-  const offerEnabled = promoHere && discountCfg !== null
+  const offerEnabled = promoHere && discountCfg !== null && !promoExpired(promoEndsAt)
   // Solo cuenta como «pedir descuento» si la casilla está activada en el admin y marcada.
   const discountOn = offerEnabled && discount
   const custom = (es: string | undefined, en: string | undefined) => ((lang === 'en' ? en : es) ?? '').trim()
@@ -116,6 +119,7 @@ export function QuoteProvider({ children }: { children: React.ReactNode }) {
         if (cancelled) return
         setDiscountCfg(normalizeQuoteDiscount(data?.quoteDiscount))
         setPromoHere((data?.promoWhere === 'main' ? 'main' : 'ual') === (isUal ? 'ual' : 'main'))
+        setPromoEndsAt(cleanEndsAt(data?.promoEndsAt))
         const po = data?.promoOverride
         setFinePrintCfg({
           es: typeof po?.finePrintEs === 'string' ? po.finePrintEs : '',
@@ -782,8 +786,8 @@ export function QuoteProvider({ children }: { children: React.ReactNode }) {
                 <h3 className="text-xl font-bold">{es ? '¡Recibido!' : 'Received!'}</h3>
                 <p className="max-w-sm text-sm text-muted-foreground">
                   {es
-                    ? 'Gracias. Nos pondremos en contacto contigo lo antes posible con tu presupuesto.'
-                    : 'Thank you. We will get in touch with you as soon as possible with your quote.'}
+                    ? 'Gracias. Te respondemos con tu presupuesto en un máximo de 24 horas.'
+                    : 'Thank you. We will reply with your quote within 24 hours.'}
                 </p>
                 <button
                   type="button"

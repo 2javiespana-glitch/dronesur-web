@@ -10,6 +10,7 @@ import { InstagramIcon } from '@/components/icons'
 import { SITE, type Lang } from '@/lib/content'
 import { alternatePath } from '@/lib/i18n-routes'
 import { useLocalePath } from '@/components/use-locale-path'
+import { usePromoExpired } from '@/components/use-promo-expired'
 
 // Se pone a true al cambiar de idioma y se apaga cuando la página nueva ya está en pantalla.
 // Es una variable de módulo (no un estado) porque al ir de / a /en la cabecera se vuelve a crear.
@@ -17,17 +18,18 @@ let pendingScrollTop = false
 
 // Claves de /api/settings que controlan secciones con enlace en el menú.
 type SectionKey = 'promo' | 'guarantee' | 'reviews' | 'legal' | 'about'
-type VisibilitySettings = Partial<Record<SectionKey, boolean>>
+type VisibilitySettings = Partial<Record<SectionKey, boolean>> & { promoEndsAt?: number | null }
 
 // `section` es la clave del panel de admin que controla ese enlace.
 // Sin `section`, el enlace se muestra siempre (Inicio, Servicios, Contacto).
+// El orden es el mismo en que aparecen las secciones al bajar por la portada.
 const LINKS: { key: string; href: string; section?: SectionKey }[] = [
   { key: 'nav.home', href: '/#top' },
-  { key: 'nav.services', href: '/#servicios' },
   { key: 'nav.promos', href: '/#promociones', section: 'promo' },
+  { key: 'nav.services', href: '/#servicios' },
+  { key: 'nav.about', href: '/#sobre', section: 'about' },
   { key: 'nav.legal', href: '/#garantia-legal', section: 'legal' },
   { key: 'nav.reviews', href: '/#resenas', section: 'reviews' },
-  { key: 'nav.about', href: '/#sobre', section: 'about' },
   { key: 'nav.contact', href: '/#contacto' },
 ]
 
@@ -92,8 +94,9 @@ export function SiteHeader({ sections }: { sections?: VisibilitySettings } = {})
 
   // Un enlace se oculta solo si su sección está explícitamente en false. El de «Promociones» solo sale si la oferta
   // está visible en esta cara (la que elijas en el admin).
+  const promoGone = usePromoExpired(settings.promoEndsAt) // la oferta tiene fecha de fin y ya ha llegado
   const visibleLinks = LINKS.filter(
-    (l) => (l.section !== 'promo' || settings.promo === true) && (!l.section || settings[l.section] !== false),
+    (l) => (l.section !== 'promo' || (settings.promo === true && !promoGone)) && (!l.section || settings[l.section] !== false),
   )
 
   // Sin scroll, la cabecera tiene un fondo oscuro FIJO (en modo claro y oscuro), así que el texto

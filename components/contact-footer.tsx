@@ -1,6 +1,5 @@
 'use client'
 
-import Link from 'next/link'
 import { Mail } from 'lucide-react'
 import { useSite } from '@/components/site-provider'
 import { useQuote } from '@/components/quote-modal'
@@ -23,6 +22,9 @@ export function ContactSection() {
           <h2 className="text-3xl font-extrabold sm:text-4xl">{t('contact.title')}</h2>
           <p className="mx-auto mt-3 max-w-xl text-muted-foreground">
             {t('contact.subtitle')}
+          </p>
+          <p className="mt-2 text-sm font-semibold text-gold">
+            {lang === 'es' ? 'Te respondemos con presupuesto en 24 h' : 'We reply with a quote within 24 h'}
           </p>
           <div className="mt-8 flex flex-col justify-center gap-3 sm:flex-row sm:flex-wrap">
             <button
@@ -106,12 +108,6 @@ export function SiteFooter() {
           >
             <InstagramIcon className="h-5 w-5" />
           </a>
-          <Link
-            href="/admin"
-            className="text-xs font-medium text-muted-foreground transition hover:text-gold"
-          >
-            Admin
-          </Link>
         </div>
       </div>
       <div className="border-t border-border py-4 text-center text-xs text-muted-foreground">
