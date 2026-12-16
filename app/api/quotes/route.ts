@@ -80,6 +80,27 @@ function worthNotifying(q: Quote): boolean {
   return !!q.service && q.location.length >= 3 && q.details.length >= 15
 }
 
+// Enlace de WhatsApp al número del cliente (wa.me necesita el número con prefijo de país y solo cifras).
+// Si el número no trae prefijo y parece español (9 cifras empezando por 6, 7, 8 o 9), se le pone el 34.
+// Lleva un saludo ya escrito, para que solo tengas que pulsar enviar.
+function whatsappLink(phone: string, name: string, lang: 'es' | 'en'): string {
+  const raw = phone.trim()
+  let digits = raw.replace(/\D/g, '')
+  if (raw.startsWith('+')) {
+    // ya trae prefijo
+  } else if (digits.startsWith('00')) {
+    digits = digits.slice(2)
+  } else if (/^[6789]\d{8}$/.test(digits)) {
+    digits = `34${digits}`
+  }
+  const first = name.trim().split(/\s+/)[0] || ''
+  const greeting =
+    lang === 'en'
+      ? `Hi${first ? ` ${first}` : ''}, this is Dronesur about your quote request.`
+      : `Hola${first ? ` ${first}` : ''}, te escribimos de Dronesur por tu solicitud de presupuesto.`
+  return `https://wa.me/${digits}?text=${encodeURIComponent(greeting)}`
+}
+
 // Datos técnicos para reconocer al visitante SIN guardar ni enviar su IP:
 // zona aproximada (la da Vercel), tipo de dispositivo y un ID corto (huella de la conexión).
 function visitorInfo(req: Request) {
@@ -145,6 +166,7 @@ function telegramText(q: Quote, req: Request): string {
       `Nombre: ${q.name || '—'}\n` +
       `Teléfono: ${q.contact}\n` +
       `Prefiere: ${q.contactVia === 'whatsapp' ? 'WhatsApp' : 'Llamada'}\n` +
+      (q.contactVia === 'whatsapp' ? `Abrir WhatsApp: ${whatsappLink(q.contact, q.name ?? '', q.lang)}\n` : '') +
       `Mejor hora: ${q.callTime || 'sin preferencia'}\n` +
       `Correo (respaldo): ${q.email || '—'}\n\n` +
       `Lugar: ${q.location || '—'}\n` +
