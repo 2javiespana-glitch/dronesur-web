@@ -27,20 +27,17 @@ export function AboutSection({ content }: { content: SiteContent['about'] }) {
           <div className="mt-5 h-1 w-16 rounded-full bg-[var(--gold)]" />
         </div>
 
-        {/* 2) Foto: debajo del título en móvil; a la izquierda, ocupando todo el alto, en ordenador */}
-        <div className="relative aspect-[4/3] overflow-hidden rounded-3xl border border-border lg:col-start-1 lg:row-span-2 lg:row-start-1 lg:self-center">
+        {/* 2) Foto: cuadrada (así entra entero un logo o una foto cuadrada) y sin degradado encima. Debajo del título en móvil; a la izquierda, ocupando todo el alto, en ordenador */}
+        <div className="relative aspect-square overflow-hidden rounded-3xl border border-border lg:col-start-1 lg:row-span-2 lg:row-start-1 lg:self-center">
           {content.image ? (
-            <>
-              <Image
-                src={optimizeImage(content.image, 1200)}
-                alt="Dronesur — vuelo sobre el sur de España"
-                fill
-                unoptimized
-                sizes="(max-width: 1024px) 100vw, 50vw"
-                className="object-cover"
-              />
-              <div className="absolute inset-0 bg-gradient-to-tr from-black/50 to-transparent" />
-            </>
+            <Image
+              src={optimizeImage(content.image, 1200)}
+              alt="Dronesur — vuelo sobre el sur de España"
+              fill
+              unoptimized
+              sizes="(max-width: 1024px) 100vw, 50vw"
+              className="object-cover"
+            />
           ) : (
             // Mientras no subas una foto, se ve esto en vez de una imagen rota.
             <div className="flex h-full w-full items-center justify-center bg-gradient-to-br from-[#0b0e14] to-[#1a1f2b]">
