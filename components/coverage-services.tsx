@@ -3,6 +3,7 @@
 import { Check, MapPin } from 'lucide-react'
 import { useSite } from '@/components/site-provider'
 import { SITE } from '@/lib/content'
+import { HowItWorksCompact } from '@/components/how-it-works'
 
 export function CoverageServices() {
   const { t } = useSite()
@@ -37,6 +38,9 @@ export function CoverageServices() {
                 </span>
               ))}
             </div>
+
+            {/* ¿Cómo funciona?: dentro de esta ventanita, debajo de las provincias */}
+            <HowItWorksCompact />
           </div>
 
           {/* Included services */}

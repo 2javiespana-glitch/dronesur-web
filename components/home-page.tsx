@@ -13,7 +13,6 @@ import { LegalSection } from '@/components/legal-section'
 import { AboutSection } from '@/components/about-section'
 import { PilotSection } from '@/components/pilot-section'
 import { ContactSection, SiteFooter } from '@/components/contact-footer'
-import { HowItWorks } from '@/components/how-it-works'
 import { usePromoExpired } from '@/components/use-promo-expired'
 import { WhatsAppFab } from '@/components/whatsapp-fab'
 import { CookieBanner } from '@/components/cookie-banner'
@@ -35,7 +34,6 @@ export function HomePage({ data }: { data: HomeData }) {
         {promoOn && <WelcomePromo override={promoOverride} endsAt={promoEndsAt} />}
         {promoOn && showcase && <ShowcaseSection data={showcase} />}
         <Categories categories={categories} covers={covers} />
-        <HowItWorks />
         {settings.about && <AboutSection content={content.about} />}
         {settings.pilot && <PilotSection content={content.pilot} />}
         {settings.coverage && <CoverageServices />}

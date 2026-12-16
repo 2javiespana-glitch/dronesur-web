@@ -4,8 +4,9 @@ import { useSite } from '@/components/site-provider'
 import { useQuote } from '@/components/quote-modal'
 
 // «¿Cómo funciona?»: tres pasos para quitar la duda de qué pasa después de pedir presupuesto.
-// Va justo debajo de los servicios, con el botón de presupuesto al final.
-export function HowItWorks() {
+// Va dentro de la ventanita «Dónde volamos» (components/coverage-services.tsx), debajo de las provincias,
+// con el botón de presupuesto al final.
+export function HowItWorksCompact() {
   const { lang } = useSite()
   const { open } = useQuote()
   const en = lang === 'en'
@@ -41,38 +42,33 @@ export function HowItWorks() {
       ]
 
   return (
-    <section id="como-funciona" className="px-4 py-16 sm:px-6 lg:px-8">
-      <div className="mx-auto max-w-5xl">
-        <div className="text-center">
-          <h2 className="text-3xl font-extrabold sm:text-4xl">{en ? 'How does it work?' : '¿Cómo funciona?'}</h2>
-          <div className="mx-auto mt-5 h-1 w-16 rounded-full bg-[var(--gold)]" />
-          <p className="mx-auto mt-4 max-w-xl text-muted-foreground">
-            {en ? 'Ordering your aerial video or photos is simple.' : 'Pedir tu vídeo o tus fotos aéreas es muy sencillo.'}
-          </p>
-        </div>
+    <div id="como-funciona" className="mt-8 border-t border-border pt-6">
+      <h4 className="text-lg font-bold">{en ? 'How does it work?' : '¿Cómo funciona?'}</h4>
+      <p className="mt-1 text-sm text-muted-foreground">
+        {en ? 'Ordering your aerial video or photos is simple.' : 'Pedir tu vídeo o tus fotos aéreas es muy sencillo.'}
+      </p>
 
-        <ol className="mt-10 grid gap-4 md:grid-cols-3">
-          {steps.map((s, i) => (
-            <li key={s.title} className="rounded-2xl border border-border bg-card p-6">
-              <span className="flex h-10 w-10 items-center justify-center rounded-full bg-[var(--gold)] text-lg font-extrabold text-[var(--gold-foreground)]">
-                {i + 1}
-              </span>
-              <h3 className="mt-4 text-lg font-bold">{s.title}</h3>
-              <p className="mt-2 text-sm leading-relaxed text-muted-foreground">{s.text}</p>
-            </li>
-          ))}
-        </ol>
+      <ol className="mt-5 space-y-4">
+        {steps.map((s, i) => (
+          <li key={s.title} className="flex items-start gap-3">
+            <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[var(--gold)] text-sm font-extrabold text-[var(--gold-foreground)]">
+              {i + 1}
+            </span>
+            <div className="min-w-0">
+              <h5 className="text-sm font-bold">{s.title}</h5>
+              <p className="mt-0.5 text-sm leading-relaxed text-muted-foreground">{s.text}</p>
+            </div>
+          </li>
+        ))}
+      </ol>
 
-        <div className="mt-10 text-center">
-          <button
-            type="button"
-            onClick={() => open({ discount: true })}
-            className="rounded-full bg-[var(--gold)] px-8 py-3.5 text-sm font-semibold text-[var(--gold-foreground)] shadow-lg transition hover:bg-[var(--gold-soft)]"
-          >
-            {en ? 'Request a quote' : 'Pedir presupuesto'}
-          </button>
-        </div>
-      </div>
-    </section>
+      <button
+        type="button"
+        onClick={() => open({ discount: true })}
+        className="mt-6 rounded-full bg-[var(--gold)] px-7 py-3 text-sm font-semibold text-[var(--gold-foreground)] shadow-lg transition hover:bg-[var(--gold-soft)]"
+      >
+        {en ? 'Request a quote' : 'Pedir presupuesto'}
+      </button>
+    </div>
   )
 }
