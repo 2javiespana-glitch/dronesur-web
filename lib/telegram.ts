@@ -10,7 +10,8 @@ export async function notifyTelegram(text: string): Promise<boolean> {
     const res = await fetch(`https://api.telegram.org/bot${token}/sendMessage`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ chat_id: chatId, text }),
+      // Sin vista previa del enlace: así el aviso queda corto y limpio (si no, el enlace de WhatsApp saca una tarjeta grande).
+      body: JSON.stringify({ chat_id: chatId, text, link_preview_options: { is_disabled: true } }),
       signal: AbortSignal.timeout(4000),
     })
     return res.ok
