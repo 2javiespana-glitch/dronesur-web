@@ -101,7 +101,7 @@ export default async function CityPage({ params }: { params: Promise<{ city: str
         <h1 className="mt-3 text-3xl font-extrabold sm:text-5xl">
           Fotografía y vídeo con dron en {city.name}
         </h1>
-        <div className="mt-5 h-1 w-16 rounded-full bg-[var(--gold)]" />
+        <div className="mt-5 h-px w-16 bg-[var(--gold)]" />
         <p className="mt-8 whitespace-pre-line text-lg leading-relaxed text-muted-foreground">{text}</p>
 
         <h2 className="mt-14 text-2xl font-bold">Qué podemos hacer en {city.name}</h2>

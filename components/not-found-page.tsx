@@ -53,14 +53,14 @@ function NotFoundBody() {
         <div className="mt-8 flex flex-col gap-3 sm:flex-row">
           <Link
             href={c.homeHref}
-            className="inline-flex items-center justify-center gap-2 rounded-full bg-[var(--gold)] px-7 py-3 text-sm font-semibold text-[var(--gold-foreground)] shadow-lg transition hover:bg-[var(--gold-soft)]"
+            className="inline-flex items-center justify-center gap-2 rounded-md bg-[var(--gold)] px-7 py-3 text-sm font-semibold text-[var(--gold-foreground)] shadow-lg transition hover:bg-[var(--gold-soft)]"
           >
             <ArrowLeft className="h-4 w-4" aria-hidden="true" />
             {c.home}
           </Link>
           <Link
             href={c.servicesHref}
-            className="inline-flex items-center justify-center gap-2 rounded-full border border-border px-7 py-3 text-sm font-semibold transition hover:border-[var(--gold)] hover:text-[var(--gold)]"
+            className="inline-flex items-center justify-center gap-2 rounded-md border border-border px-7 py-3 text-sm font-semibold transition hover:border-[var(--gold)] hover:text-[var(--gold)]"
           >
             {c.services}
             <ArrowRight className="h-4 w-4" aria-hidden="true" />

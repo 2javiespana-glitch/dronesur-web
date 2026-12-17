@@ -31,7 +31,7 @@ export function ContactSection() {
           <div className="mt-8 flex flex-col justify-center gap-3 sm:flex-row sm:flex-wrap">
             <button
               onClick={() => open({ discount: true })}
-              className="inline-flex items-center justify-center gap-2 rounded-full bg-[#25D366] px-7 py-3.5 text-sm font-semibold text-white transition hover:bg-[#1ebe5b]"
+              className="inline-flex items-center justify-center gap-2 rounded-md bg-[#25D366] px-7 py-3.5 text-sm font-semibold text-white transition hover:bg-[#1ebe5b]"
             >
               <WhatsAppIcon className="h-5 w-5" />
               {t('contact.whatsapp')}
@@ -40,7 +40,7 @@ export function ContactSection() {
               href={SITE.instagramUrl}
               target="_blank"
               rel="noopener noreferrer"
-              className="inline-flex items-center justify-center gap-2 rounded-full border border-border px-7 py-3.5 text-sm font-semibold transition hover:border-[var(--gold)] hover:text-gold"
+              className="inline-flex items-center justify-center gap-2 rounded-md border border-border px-7 py-3.5 text-sm font-semibold transition hover:border-[var(--gold)] hover:text-gold"
             >
               <InstagramIcon className="h-5 w-5" />
               {t('contact.instagram')}
@@ -51,7 +51,7 @@ export function ContactSection() {
                 e.preventDefault()
                 openEmail(CONTACT_EMAIL)
               }}
-              className="inline-flex items-center justify-center gap-2 rounded-full border border-border px-7 py-3.5 text-sm font-semibold transition hover:border-[var(--gold)] hover:text-gold"
+              className="inline-flex items-center justify-center gap-2 rounded-md border border-border px-7 py-3.5 text-sm font-semibold transition hover:border-[var(--gold)] hover:text-gold"
             >
               <Mail className="h-5 w-5" />
               {lang === 'es' ? 'Escríbenos por correo' : 'Email us'}

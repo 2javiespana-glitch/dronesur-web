@@ -1,5 +1,5 @@
 import type { Metadata, Viewport } from 'next'
-import { Inter, Manrope } from 'next/font/google'
+import { Archivo, Inter, JetBrains_Mono } from 'next/font/google'
 import { Providers } from '@/components/providers'
 import { AnalyticsGate } from '@/components/analytics-gate'
 import { LegalLinks } from '@/components/legal-links'
@@ -13,9 +13,16 @@ const inter = Inter({
   display: 'swap',
 })
 
-const manrope = Manrope({
+// Títulos: Archivo, más sobria y técnica que Manrope. Datos (precios, cifras, coordenadas): JetBrains Mono.
+const archivo = Archivo({
   subsets: ['latin'],
-  variable: '--font-manrope',
+  variable: '--font-archivo',
+  display: 'swap',
+})
+
+const jetbrains = JetBrains_Mono({
+  subsets: ['latin'],
+  variable: '--font-jetbrains',
   display: 'swap',
 })
 
@@ -53,8 +60,8 @@ export const metadata: Metadata = {
 export const viewport: Viewport = {
   colorScheme: 'dark light',
   themeColor: [
-    { media: '(prefers-color-scheme: light)', color: '#faf9f6' },
-    { media: '(prefers-color-scheme: dark)', color: '#0d0d0d' },
+    { media: '(prefers-color-scheme: light)', color: '#ece8de' },
+    { media: '(prefers-color-scheme: dark)', color: '#0a0d12' },
   ],
 }
 
@@ -81,7 +88,7 @@ export default function RootLayout({
   children: React.ReactNode
 }>) {
   return (
-    <html lang="es" className={`dark ${inter.variable} ${manrope.variable}`} suppressHydrationWarning>
+    <html lang="es" className={`dark ${inter.variable} ${archivo.variable} ${jetbrains.variable}`} suppressHydrationWarning>
       <head>
         <script dangerouslySetInnerHTML={{ __html: themeScript }} />
         {/* Datos estructurados: le explican a Google qué es Dronesur y dónde trabaja (no se ven en la web). */}

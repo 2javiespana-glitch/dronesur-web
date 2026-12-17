@@ -6,6 +6,7 @@ import { ArrowRight, ChevronDown, ChevronLeft, ChevronRight, Pause, Play, Volume
 import { useSite } from '@/components/site-provider'
 import { useA11y } from '@/components/accessibility-provider'
 import { useLocalePath } from '@/components/use-locale-path'
+import { ViewfinderCorners } from '@/components/viewfinder'
 import type { VideoItem } from '@/lib/content'
 import { MOBILE_VIDEO_WIDTH, playableVideoUrl, videoPosterUrl } from '@/lib/media-url'
 import { cachedVideo, fetchVideoToMemory, forgetVideo } from '@/lib/video-cache'
@@ -138,7 +139,7 @@ export function Hero({ videos, music, scrollTo = 'servicios', title }: HeroProps
       <Link
         key={current.id}
         href={localePath(`/servicios/${catLink.slug}`)}
-        className={`animate-fade-up inline-flex min-w-0 max-w-full items-center gap-2 rounded-full border border-[var(--gold)] bg-black/50 font-semibold text-white shadow-lg backdrop-blur-sm transition hover:bg-[var(--gold)] hover:text-[var(--gold-foreground)] ${className}`}
+        className={`animate-fade-up inline-flex min-w-0 max-w-full items-center gap-2 rounded-md border border-[var(--gold)] bg-black/50 font-semibold text-white shadow-lg backdrop-blur-sm transition hover:bg-[var(--gold)] hover:text-[var(--gold-foreground)] ${className}`}
       >
         <span className="truncate">
           {lang === 'en' ? 'View' : 'Ver'} {catName}
@@ -516,7 +517,7 @@ export function Hero({ videos, music, scrollTo = 'servicios', title }: HeroProps
           <div className="pointer-events-auto flex min-w-0 justify-end">
             <a
               href="#servicios"
-              className="animate-fade-up rounded-full border border-white/50 bg-black/40 px-3.5 py-1.5 text-xs font-semibold text-white shadow-lg backdrop-blur-sm transition hover:bg-black/60"
+              className="animate-fade-up rounded-md border border-white/50 bg-black/40 px-3.5 py-1.5 text-xs font-semibold text-white shadow-lg backdrop-blur-sm transition hover:bg-black/60"
             >
               {t('hero.services')}
             </a>
@@ -559,7 +560,7 @@ export function Hero({ videos, music, scrollTo = 'servicios', title }: HeroProps
         <p className="max-w-md text-pretty text-sm text-white/80">{t('hero.subtitle')}</p>
         <a
           href="#servicios"
-          className="rounded-full border border-white/40 bg-white/10 px-6 py-2.5 text-sm font-semibold text-white backdrop-blur-sm transition hover:bg-white/20"
+          className="rounded-md border border-white/40 bg-white/10 px-6 py-2.5 text-sm font-semibold text-white backdrop-blur-sm transition hover:bg-white/20"
         >
           {t('hero.services')}
         </a>
@@ -577,6 +578,17 @@ export function Hero({ videos, music, scrollTo = 'servicios', title }: HeroProps
               'linear-gradient(to top, rgba(0,0,0,0.32) 0%, rgba(0,0,0,0.14) 24%, rgba(0,0,0,0) 48%)',
           }}
         />
+
+        {/* Detalle de visor: marco de cámara y un microdato en tipografía técnica (decorativo). */}
+        <div aria-hidden="true" className="pointer-events-none absolute inset-6 z-10">
+          <ViewfinderCorners />
+        </div>
+        <p
+          aria-hidden="true"
+          className="pointer-events-none absolute left-12 top-10 z-10 font-mono text-[11px] uppercase tracking-[0.22em] text-white/75 drop-shadow"
+        >
+          {lang === 'en' ? 'Southern Spain' : 'Sur de España'} · 37.0° N · 4.5° {lang === 'en' ? 'W' : 'O'}
+        </p>
 
         <div className="relative z-10 mx-auto flex h-full max-w-5xl flex-col items-center justify-end px-4 pb-24 text-center">
           <h1 className="animate-fade-up text-balance text-3xl font-extrabold leading-tight text-white drop-shadow-lg sm:text-4xl md:text-[2.6rem] lg:text-[3.25rem]">
@@ -657,7 +669,7 @@ export function Hero({ videos, music, scrollTo = 'servicios', title }: HeroProps
           </p>
           <button
             onClick={() => setShowDesktopNotice(false)}
-            className="shrink-0 rounded-full border border-white/20 px-3 py-1 text-xs font-medium text-white/90 transition hover:bg-white/10"
+            className="shrink-0 rounded-md border border-white/20 px-3 py-1 text-xs font-medium text-white/90 transition hover:bg-white/10"
             aria-label={lang === 'en' ? 'Close notice' : 'Cerrar aviso'}
           >
             {lang === 'en' ? 'Got it' : 'Entendido'}

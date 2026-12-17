@@ -46,7 +46,7 @@ export function HowItWorksCard() {
   return (
     <Reveal id="como-funciona" className="rounded-2xl border border-border bg-card p-8">
       <div className="flex items-center gap-3">
-        <span className="flex h-11 w-11 items-center justify-center rounded-full bg-[var(--gold)]/15 text-gold">
+        <span className="flex h-11 w-11 items-center justify-center rounded-md bg-[var(--gold)]/15 text-gold">
           <ListChecks className="h-5 w-5" />
         </span>
         <h3 className="text-xl font-bold">{en ? 'How does it work?' : '¿Cómo funciona?'}</h3>
@@ -62,7 +62,7 @@ export function HowItWorksCard() {
             style={delayStyle(i * 600)}
             className={`relative flex items-start gap-3 md:flex-col md:gap-3 ${phaseClass(phase)}`}
           >
-            <span className="rv-pop relative z-10 flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[var(--gold)] text-sm font-extrabold text-[var(--gold-foreground)]">
+            <span className="rv-pop relative z-10 flex h-8 w-8 shrink-0 items-center justify-center rounded-md bg-[var(--gold)] text-sm font-extrabold text-[var(--gold-foreground)]">
               {i + 1}
             </span>
 

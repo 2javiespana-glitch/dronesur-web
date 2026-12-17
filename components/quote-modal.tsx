@@ -451,7 +451,7 @@ export function QuoteProvider({ children }: { children: React.ReactNode }) {
             {view === 'choose' && (
               <>
                 <div className="mb-6 pr-8">
-                  <span className="inline-flex items-center gap-2 rounded-full bg-[var(--gold)]/10 px-3 py-1 text-xs font-semibold uppercase tracking-wider text-gold">
+                  <span className="inline-flex items-center gap-2 rounded-md bg-[var(--gold)]/10 px-3 py-1 text-xs font-semibold uppercase tracking-wider text-gold">
                     <WhatsAppIcon className="h-3.5 w-3.5" />
                     {t('wa.title')}
                   </span>
@@ -502,7 +502,7 @@ export function QuoteProvider({ children }: { children: React.ReactNode }) {
               <>
                 {backButton}
                 <div className="mb-5 pr-8">
-                  <span className="inline-flex items-center gap-2 rounded-full bg-[var(--gold)]/10 px-3 py-1 text-xs font-semibold uppercase tracking-wider text-gold">
+                  <span className="inline-flex items-center gap-2 rounded-md bg-[var(--gold)]/10 px-3 py-1 text-xs font-semibold uppercase tracking-wider text-gold">
                     <WhatsAppIcon className="h-3.5 w-3.5" />
                     {es ? 'Pide tu presupuesto' : 'Request your quote'}
                   </span>
@@ -543,7 +543,7 @@ export function QuoteProvider({ children }: { children: React.ReactNode }) {
               <>
                 {backButton}
                 <div className="mb-5 pr-8">
-                  <span className="inline-flex items-center gap-2 rounded-full bg-[var(--gold)]/10 px-3 py-1 text-xs font-semibold uppercase tracking-wider text-gold">
+                  <span className="inline-flex items-center gap-2 rounded-md bg-[var(--gold)]/10 px-3 py-1 text-xs font-semibold uppercase tracking-wider text-gold">
                     <Phone className="h-3.5 w-3.5" />
                     {es ? 'Te contactamos nosotros' : 'We contact you'}
                   </span>

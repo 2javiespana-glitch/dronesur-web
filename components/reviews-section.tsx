@@ -124,7 +124,7 @@ export function ReviewsSection() {
             </span>
           </div>
         )}
-        <div className="mx-auto mt-5 h-1 w-16 rounded-full bg-[var(--gold)]" />
+        <div className="mx-auto mt-5 h-px w-16 bg-[var(--gold)]" />
       </Reveal>
 
       {loading ? (
@@ -181,7 +181,7 @@ export function ReviewsSection() {
           <div className="flex flex-col items-center gap-2">
             <button
               onClick={() => setShowForm(true)}
-              className="rounded-full border border-[var(--gold)] px-6 py-3 text-sm font-semibold text-gold transition hover:bg-[var(--gold)] hover:text-[var(--gold-foreground)]"
+              className="rounded-md border border-[var(--gold)] px-6 py-3 text-sm font-semibold text-gold transition hover:bg-[var(--gold)] hover:text-[var(--gold-foreground)]"
             >
               {es ? 'Deja tu reseña' : 'Leave a review'}
             </button>
@@ -266,14 +266,14 @@ export function ReviewsSection() {
                   <button
                     type="button"
                     onClick={() => setShowForm(false)}
-                    className="flex-1 rounded-full border border-border px-4 py-2.5 text-sm font-semibold transition hover:bg-muted"
+                    className="flex-1 rounded-md border border-border px-4 py-2.5 text-sm font-semibold transition hover:bg-muted"
                   >
                     {es ? 'Cancelar' : 'Cancel'}
                   </button>
                   <button
                     type="submit"
                     disabled={sending}
-                    className="flex-1 rounded-full bg-[var(--gold)] px-4 py-2.5 text-sm font-semibold text-[var(--gold-foreground)] transition hover:bg-[var(--gold-soft)] disabled:opacity-60"
+                    className="flex-1 rounded-md bg-[var(--gold)] px-4 py-2.5 text-sm font-semibold text-[var(--gold-foreground)] transition hover:bg-[var(--gold-soft)] disabled:opacity-60"
                   >
                     {sending ? (es ? 'Enviando…' : 'Sending…') : es ? 'Enviar' : 'Send'}
                   </button>

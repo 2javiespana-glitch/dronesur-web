@@ -177,7 +177,7 @@ export function SiteHeader({ sections }: { sections?: VisibilitySettings } = {})
                 key={l.key}
                 href={localePath(l.href)}
                 aria-current={active ? 'location' : undefined}
-                className={`relative whitespace-nowrap rounded-md px-2.5 py-2 text-sm font-medium transition hover:text-gold after:absolute after:inset-x-2.5 after:bottom-0.5 after:h-0.5 after:origin-left after:scale-x-0 after:rounded-full after:bg-[var(--gold)] after:transition-transform after:duration-300 ${
+                className={`relative whitespace-nowrap rounded-md px-2.5 py-2 text-sm font-medium transition hover:text-gold after:absolute after:inset-x-2.5 after:bottom-0.5 after:h-0.5 after:origin-left after:scale-x-0 after:rounded-md after:bg-[var(--gold)] after:transition-transform after:duration-300 ${
                   active ? 'text-gold after:scale-x-100' : textSoft
                 }`}
               >

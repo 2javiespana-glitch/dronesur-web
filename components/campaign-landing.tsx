@@ -26,7 +26,7 @@ export function CampaignLanding({ link, preview }: { link: CampaignLink; preview
       <SiteHeader />
       <main className="mx-auto flex min-h-[80vh] max-w-2xl flex-col items-center justify-center px-5 pb-20 pt-32 text-center">
         <h1 className="text-3xl font-extrabold leading-tight sm:text-5xl">{title}</h1>
-        <div className="mt-5 h-1 w-16 rounded-full bg-[var(--gold)]" />
+        <div className="mt-5 h-px w-16 bg-[var(--gold)]" />
         <LinkCarousel media={link.media} />
         {text && <p className="mt-8 whitespace-pre-line text-lg leading-relaxed text-muted-foreground">{text}</p>}
         {/* Enlace normal (no «Link» de Next): así la web principal se carga de cero y el contador de visitas
@@ -34,7 +34,7 @@ export function CampaignLanding({ link, preview }: { link: CampaignLink; preview
         {/* eslint-disable-next-line @next/next/no-html-link-for-pages */}
         <a
           href={href}
-          className="mt-10 inline-flex items-center gap-2 rounded-full bg-[var(--gold)] px-7 py-3.5 text-base font-semibold text-[var(--gold-foreground)] shadow-lg transition hover:bg-[var(--gold-soft)]"
+          className="mt-10 inline-flex items-center gap-2 rounded-md bg-[var(--gold)] px-7 py-3.5 text-base font-semibold text-[var(--gold-foreground)] shadow-lg transition hover:bg-[var(--gold-soft)]"
         >
           {label}
           <ArrowRight className="h-5 w-5" />

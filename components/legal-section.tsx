@@ -20,7 +20,7 @@ export function LegalSection() {
       <div className="mx-auto max-w-5xl">
         <Reveal className="rounded-3xl border border-border bg-card p-8 sm:p-12">
           <div className="flex items-center gap-3">
-            <span className="flex h-12 w-12 items-center justify-center rounded-full bg-[var(--gold)]/15 text-gold">
+            <span className="flex h-12 w-12 items-center justify-center rounded-md bg-[var(--gold)]/15 text-gold">
               <ShieldCheck className="h-6 w-6" />
             </span>
             <h2 className="text-2xl font-extrabold sm:text-3xl">{t('legal.title')}</h2>
@@ -34,7 +34,7 @@ export function LegalSection() {
             {compliance.map((key) => (
               <span
                 key={key}
-                className="inline-flex items-center gap-2 rounded-full border border-[var(--gold)]/30 bg-[var(--gold)]/10 px-4 py-2 text-sm font-semibold"
+                className="inline-flex items-center gap-2 rounded-md border border-[var(--gold)]/30 bg-[var(--gold)]/10 px-4 py-2 text-sm font-semibold"
               >
                 <ShieldCheck className="h-4 w-4 text-gold" />
                 {t(key)}
