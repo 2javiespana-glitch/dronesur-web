@@ -3,6 +3,7 @@
 import { Check, MapPin } from 'lucide-react'
 import { useSite } from '@/components/site-provider'
 import { SITE } from '@/lib/content'
+import { CoverageMap } from '@/components/coverage-map'
 import { HowItWorksCard } from '@/components/how-it-works'
 import { Reveal, delayStyle, phaseClass, useReveal } from '@/components/reveal'
 
@@ -23,6 +24,9 @@ export function CoverageServices() {
         <div className="space-y-8">
           {/* ¿Cómo funciona?: ventanita justa encima de «Dónde volamos» */}
           <HowItWorksCard />
+
+          {/* Mapa de Andalucía y Murcia */}
+          <CoverageMap />
 
           <div className="grid gap-8 lg:grid-cols-2">
             {/* Coverage */}
