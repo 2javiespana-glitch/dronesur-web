@@ -18,7 +18,7 @@ function PromoShine() {
   return (
     <div ref={ref} aria-hidden="true" className="pointer-events-none absolute inset-0 overflow-hidden">
       <div
-        className="promo-shine absolute inset-y-0 left-0 w-1/5 bg-gradient-to-r from-transparent via-[var(--gold-soft)]/15 to-transparent"
+        className="promo-shine absolute inset-y-0 left-0 w-1/5 bg-gradient-to-r from-transparent via-[var(--gold-soft)]/35 to-transparent"
         style={{ animationPlayState: inView ? 'running' : 'paused' }}
       />
     </div>
@@ -58,16 +58,17 @@ export function WelcomePromo({
   return (
     <section id="promociones" className="relative px-4 py-16 sm:px-6 lg:px-8">
       <div className="mx-auto max-w-5xl">
-        <Reveal className="relative overflow-hidden rounded-3xl border border-[var(--gold)]/30 bg-card p-8 sm:p-12">
+        <Reveal className="relative overflow-hidden rounded-3xl border border-[var(--gold)]/40 bg-gradient-to-br from-[var(--gold)]/15 via-card to-card p-8 shadow-xl sm:p-12">
+          <div className="pointer-events-none absolute -right-16 -top-16 h-56 w-56 rounded-full bg-[var(--gold)]/20 blur-3xl" />
           <PromoShine />
           <div className="relative flex flex-col items-start gap-6 md:flex-row md:items-center md:justify-between">
             <div className="max-w-2xl">
-              <span className="inline-flex items-center gap-2 rounded-sm bg-[var(--gold)] px-2.5 py-1 font-mono text-[11px] font-medium uppercase tracking-widest text-[var(--gold-foreground)]">
+              <span className="inline-flex items-center gap-2 rounded-full bg-[var(--gold)] px-3 py-1 text-xs font-bold uppercase tracking-wider text-[var(--gold-foreground)]">
                 <Sparkles className="h-3.5 w-3.5" />
                 {badge}
               </span>
               <h2 className="mt-4 text-3xl font-extrabold sm:text-4xl">
-                {title}
+                <span className="text-gold">{title}</span>
               </h2>
               {text && (
                 <p className="mt-3 text-pretty text-base text-muted-foreground sm:text-lg">
@@ -83,7 +84,7 @@ export function WelcomePromo({
             </div>
             <button
               onClick={() => open({ discount: true })}
-              className="shrink-0 rounded-md bg-[var(--gold)] px-7 py-3.5 text-sm font-semibold text-[var(--gold-foreground)] shadow-lg transition hover:bg-[var(--gold-soft)]"
+              className="shrink-0 rounded-full bg-[var(--gold)] px-7 py-3.5 text-sm font-semibold text-[var(--gold-foreground)] shadow-lg transition hover:bg-[var(--gold-soft)]"
             >
               {cta}
             </button>

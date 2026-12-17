@@ -444,7 +444,7 @@ export function CategoryDetail({
                           </span>
                         )}
                         {item.type === 'panorama' && (
-                          <span className="absolute bottom-1 left-1 inline-flex items-center gap-1 rounded-md bg-black/70 px-2 py-0.5 text-[10px] font-bold text-white">
+                          <span className="absolute bottom-1 left-1 inline-flex items-center gap-1 rounded-full bg-black/70 px-2 py-0.5 text-[10px] font-bold text-white">
                             <Globe className="h-3 w-3" />
                             360°
                           </span>
@@ -470,7 +470,7 @@ export function CategoryDetail({
         <div className="order-2 lg:order-1 lg:max-w-3xl">
           {/* Insignia de precio: solo si has puesto uno en el admin. */}
           {tl(category.price).trim() && (
-            <span className="inline-block rounded-md bg-[var(--gold)] px-4 py-1.5 text-sm font-bold text-[var(--gold-foreground)]">
+            <span className="inline-block rounded-full bg-[var(--gold)] px-4 py-1.5 text-sm font-bold text-[var(--gold-foreground)]">
               {tl(category.price)}
             </span>
           )}
@@ -494,7 +494,7 @@ export function CategoryDetail({
 
           <button
             onClick={() => open({ service: tl(category.title), discount: true })}
-            className="mt-8 inline-flex items-center gap-2 rounded-md bg-[#25D366] px-7 py-3.5 text-sm font-semibold text-white transition hover:bg-[#1ebe5b]"
+            className="mt-8 inline-flex items-center gap-2 rounded-full bg-[#25D366] px-7 py-3.5 text-sm font-semibold text-white transition hover:bg-[#1ebe5b]"
           >
             <WhatsAppIcon className="h-5 w-5" />
             {t('cat.quote')}

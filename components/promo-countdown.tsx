@@ -36,7 +36,7 @@ export function Countdown({ endsAt, en, compact = false }: { endsAt: number; en:
             {/* Con key = el valor, la cifra se vuelve a crear al cambiar y parpadea (sin movimiento reducido). */}
             <p
               key={u.value}
-              className={`font-mono font-semibold tabular-nums text-gold ${reduceMotion ? '' : 'tick-flash'} ${compact ? 'text-lg' : 'text-2xl'}`}
+              className={`font-extrabold tabular-nums text-gold ${reduceMotion ? '' : 'tick-flash'} ${compact ? 'text-lg' : 'text-2xl'}`}
             >
               {String(u.value).padStart(2, '0')}
             </p>

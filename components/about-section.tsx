@@ -25,7 +25,7 @@ export function AboutSection({ content }: { content: SiteContent['about'] }) {
         {/* 1) Título: en móvil va arriba del todo; en ordenador queda en la columna derecha */}
         <Reveal className="lg:col-start-2 lg:row-start-1 lg:self-end">
           <h2 className="text-3xl font-extrabold sm:text-4xl">{t('about.title')}</h2>
-          <div className="mt-5 h-px w-16 bg-[var(--gold)]" />
+          <div className="mt-5 h-1 w-16 rounded-full bg-[var(--gold)]" />
         </Reveal>
 
         {/* 2) Foto: cuadrada (así entra entero un logo o una foto cuadrada) y sin degradado encima. Debajo del título en móvil; a la izquierda, ocupando todo el alto, en ordenador */}
@@ -61,7 +61,7 @@ export function AboutSection({ content }: { content: SiteContent['about'] }) {
                 className="min-w-0 rounded-2xl border border-border bg-card p-3 text-center sm:p-4"
               >
                 {/* Las cifras suben desde 0 cuando aparecen en pantalla */}
-                <p className="font-mono text-2xl font-medium text-foreground sm:text-3xl">
+                <p className="text-2xl font-extrabold text-gold sm:text-3xl">
                   <CountUpText value={s.value} />
                 </p>
                 <p className="mt-1 break-words text-xs text-muted-foreground">{s.label}</p>

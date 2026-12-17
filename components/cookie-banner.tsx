@@ -8,7 +8,7 @@ import { useSite } from '@/components/site-provider'
 // Aceptar y Rechazar tienen EXACTAMENTE el mismo aspecto y están en la misma capa:
 // es lo que exige la guía de cookies de la AEPD. No cambies el estilo de uno sin el otro.
 const BUTTON =
-  'flex-1 rounded-md border border-border bg-background px-5 py-2.5 text-sm font-semibold text-foreground transition hover:bg-muted'
+  'flex-1 rounded-full border border-border bg-background px-5 py-2.5 text-sm font-semibold text-foreground transition hover:bg-muted'
 
 export function CookieBanner() {
   const [visible, setVisible] = useState(false)

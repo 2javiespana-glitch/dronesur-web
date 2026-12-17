@@ -37,7 +37,7 @@ export function PilotSection({ content }: { content: SiteContent['pilot'] }) {
         <p className="mt-3 text-muted-foreground">
           {es ? 'La persona detrás de cada vuelo.' : 'The person behind every flight.'}
         </p>
-        <div className="mx-auto mt-5 h-px w-16 bg-[var(--gold)]" />
+        <div className="mx-auto mt-5 h-1 w-16 rounded-full bg-[var(--gold)]" />
       </Reveal>
 
       <div className="grid items-center gap-10 lg:grid-cols-2">
@@ -71,7 +71,7 @@ export function PilotSection({ content }: { content: SiteContent['pilot'] }) {
           <ul className="mt-6 space-y-3">
             {hasAesa && (
               <li className="flex items-center gap-3 text-sm">
-                <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-md bg-[var(--gold)] text-[var(--gold-foreground)]">
+                <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[var(--gold)] text-[var(--gold-foreground)]">
                   <ShieldCheck className="h-4 w-4" />
                 </span>
                 {es ? 'Operador de drones registrado en AESA' : 'Drone operator registered with AESA'} ·{' '}
@@ -80,14 +80,14 @@ export function PilotSection({ content }: { content: SiteContent['pilot'] }) {
             )}
             {hasSeguro && (
               <li className="flex items-center gap-3 text-sm">
-                <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-md bg-[var(--gold)] text-[var(--gold-foreground)]">
+                <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[var(--gold)] text-[var(--gold-foreground)]">
                   <Award className="h-4 w-4" />
                 </span>
                 {es ? 'Seguro de responsabilidad civil' : 'Liability insurance'} · {LEGAL.seguroRc}
               </li>
             )}
             <li className="flex items-center gap-3 text-sm">
-              <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-md bg-[var(--gold)] text-[var(--gold-foreground)]">
+              <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[var(--gold)] text-[var(--gold-foreground)]">
                 <MapPin className="h-4 w-4" />
               </span>
               {es ? 'Operando en ' : 'Operating in '}
@@ -98,11 +98,11 @@ export function PilotSection({ content }: { content: SiteContent['pilot'] }) {
           {/* Contador de horas de vuelo: se puede ocultar desde el admin y solo sale si hay una cifra escrita. */}
           {content.showHours && content.hours > 0 && (
             <div className="mt-6 inline-flex items-center gap-4 rounded-2xl border border-[var(--gold)]/30 bg-[var(--gold)]/10 px-5 py-4">
-              <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-md bg-[var(--gold)] text-[var(--gold-foreground)]">
+              <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-[var(--gold)] text-[var(--gold-foreground)]">
                 <Plane className="h-5 w-5" aria-hidden="true" />
               </span>
               <div>
-                <p className="font-mono text-3xl font-medium leading-none text-foreground">
+                <p className="text-3xl font-extrabold leading-none text-gold">
                   <CountUp value={content.hours} />
                 </p>
                 <p className="mt-1 text-xs font-medium text-muted-foreground">

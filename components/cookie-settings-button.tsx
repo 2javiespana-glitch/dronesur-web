@@ -9,7 +9,7 @@ export function CookieSettingsButton() {
     <button
       type="button"
       onClick={openCookieSettings}
-      className="rounded-md border border-border px-5 py-2.5 text-sm font-semibold transition hover:bg-muted"
+      className="rounded-full border border-border px-5 py-2.5 text-sm font-semibold transition hover:bg-muted"
     >
       {lang === 'en' ? 'Change my cookie choice' : 'Cambiar mi elección de cookies'}
     </button>
