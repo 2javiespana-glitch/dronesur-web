@@ -1,12 +1,11 @@
 'use client'
 
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useState } from 'react'
 import Image from 'next/image'
 import Link from 'next/link'
 import { usePathname, useRouter } from 'next/navigation'
 import { Menu, Moon, Sun, X } from 'lucide-react'
 import { useSite } from '@/components/site-provider'
-import { useA11y } from '@/components/accessibility-provider'
 import { InstagramIcon } from '@/components/icons'
 import { SITE, type Lang } from '@/lib/content'
 import { alternatePath } from '@/lib/i18n-routes'
@@ -68,8 +67,6 @@ export function SiteHeader({ sections }: { sections?: VisibilitySettings } = {})
   const [scrolled, setScrolled] = useState(false)
   const [mobileOpen, setMobileOpen] = useState(false)
   const [settings, setSettings] = useState<VisibilitySettings>(sections ?? {})
-  const { reduceMotion } = useA11y()
-  const progressRef = useRef<HTMLDivElement>(null)
   const [activeId, setActiveId] = useState('') // sección que se está viendo (la del enlace del menú que se ilumina)
 
   useEffect(() => {
@@ -103,58 +100,38 @@ export function SiteHeader({ sections }: { sections?: VisibilitySettings } = {})
     (l) => (l.section !== 'promo' || (settings.promo === true && !promoGone)) && (!l.section || settings[l.section] !== false),
   )
 
-  // Barra dorada de progreso y enlace de la sección actual.
-  //  · La barra: un listener de scroll que solo lee scrollY y escribe un transform (máx. un cálculo por fotograma).
-  //    La altura total de la página se mide solo cuando cambia (ResizeObserver), no en cada scroll.
-  //  · La sección actual: la decide un IntersectionObserver (la que cruza el 30 % de la pantalla), sin medir
-  //    nada durante el scroll.
+  // Enlace de la sección actual iluminado. Lo decide un IntersectionObserver (la sección que cruza el 30 % de la
+  // pantalla), así que no se mide nada mientras se hace scroll.
   const idsKey = visibleLinks.map((l) => l.href.split('#')[1] ?? '').join(',')
   useEffect(() => {
+    if (typeof IntersectionObserver === 'undefined') return
     const els = idsKey
       .split(',')
       .map((id) => (id ? document.getElementById(id) : null))
       .filter((el): el is HTMLElement => !!el)
-    const lastId = els.length ? els[els.length - 1].id : ''
+    if (els.length === 0) return
 
-    let max = 0
-    const measure = () => {
-      max = document.documentElement.scrollHeight - window.innerHeight
-    }
-    measure()
+    const sectionObserver = new IntersectionObserver(
+      (entries) => {
+        for (const entry of entries) if (entry.isIntersecting) setActiveId(entry.target.id)
+      },
+      { rootMargin: '-30% 0px -70% 0px' },
+    )
+    els.forEach((el) => sectionObserver.observe(el))
 
-    let frame = 0
-    const paint = () => {
-      frame = 0
-      const y = window.scrollY
-      if (progressRef.current) progressRef.current.style.transform = `scaleX(${max > 0 ? Math.min(1, Math.max(0, y / max)) : 0})`
-      if (lastId && max > 0 && y >= max - 4) setActiveId(lastId) // al llegar al final cuenta la última sección
-    }
-    const onScroll = () => {
-      if (!frame) frame = requestAnimationFrame(paint)
-    }
-    paint()
-    window.addEventListener('scroll', onScroll, { passive: true })
-    window.addEventListener('resize', measure)
-    const resizeObserver = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(measure) : null
-    resizeObserver?.observe(document.body)
-
-    const sectionObserver =
-      els.length && typeof IntersectionObserver !== 'undefined'
-        ? new IntersectionObserver(
-            (entries) => {
-              for (const entry of entries) if (entry.isIntersecting) setActiveId(entry.target.id)
-            },
-            { rootMargin: '-30% 0px -70% 0px' },
-          )
-        : null
-    els.forEach((el) => sectionObserver?.observe(el))
+    // La última sección (contacto) puede ser corta y no llegar nunca al 30 %: cuenta como actual cuando se ve entera.
+    const last = els[els.length - 1]
+    const endObserver = new IntersectionObserver(
+      ([entry]) => {
+        if (entry.intersectionRatio >= 0.95) setActiveId(last.id)
+      },
+      { threshold: [0.95] },
+    )
+    endObserver.observe(last)
 
     return () => {
-      if (frame) cancelAnimationFrame(frame)
-      window.removeEventListener('scroll', onScroll)
-      window.removeEventListener('resize', measure)
-      resizeObserver?.disconnect()
-      sectionObserver?.disconnect()
+      sectionObserver.disconnect()
+      endObserver.disconnect()
     }
   }, [idsKey, pathname])
 
@@ -175,15 +152,6 @@ export function SiteHeader({ sections }: { sections?: VisibilitySettings } = {})
           : 'border-b border-white/10 bg-[#0b0e14]/90 backdrop-blur-md'
       }`}
     >
-      {!reduceMotion && (
-        <div aria-hidden="true" className="pointer-events-none absolute inset-x-0 top-0 z-10 h-[3px]">
-          <div
-            ref={progressRef}
-            className="h-full origin-left bg-gradient-to-r from-[var(--gold)] to-[var(--gold-soft)]"
-            style={{ transform: 'scaleX(0)' }}
-          />
-        </div>
-      )}
       <div className="mx-auto flex h-16 max-w-7xl items-center justify-between gap-2 px-3 sm:gap-4 sm:px-6 lg:px-8">
         <Link href={localePath('/#top')} className="flex items-center gap-2.5" aria-label={lang === 'es' ? 'Dronesur inicio' : 'Dronesur home'}>
           <Image

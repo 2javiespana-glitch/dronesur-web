@@ -4,7 +4,6 @@ import type { HomeData } from '@/lib/home-data'
 import { SiteHeader } from '@/components/site-header'
 import { Hero } from '@/components/hero'
 import { WelcomePromo } from '@/components/welcome-promo'
-import { ShowcaseSection } from '@/components/showcase-section'
 import { Categories } from '@/components/categories'
 import { CoverageServices } from '@/components/coverage-services'
 import { GuaranteeBanner } from '@/components/guarantee-banner'
@@ -31,8 +30,7 @@ export function HomePage({ data }: { data: HomeData }) {
       <SiteHeader sections={{ ...settings, promoEndsAt }} />
       <main>
         <Hero videos={videos} music={content.music.url} title={content.hero.title} scrollTo={promoOn ? 'promociones' : 'servicios'} />
-        {promoOn && <WelcomePromo override={promoOverride} endsAt={promoEndsAt} />}
-        {promoOn && showcase && <ShowcaseSection data={showcase} />}
+        {promoOn && <WelcomePromo override={promoOverride} endsAt={promoEndsAt} showcase={showcase} />}
         <Categories categories={categories} covers={covers} />
         {settings.about && <AboutSection content={content.about} />}
         {settings.pilot && <PilotSection content={content.pilot} />}

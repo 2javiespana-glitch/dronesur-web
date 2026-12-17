@@ -58,7 +58,7 @@ import {
 // Habla con /api/categories, /api/media y /api/albums, que solo guardan con la contraseña de admin.
 
 const HERO = 'hero'
-const SHOWCASE = SHOWCASE_CATEGORY // carrusel de la sección «oportunidad» (debajo del descuento)
+const SHOWCASE = SHOWCASE_CATEGORY // carrusel del detalle de la oferta (dentro del banner de descuento)
 
 const inputClass =
   'w-full rounded-lg border border-input bg-background px-3 py-2 text-sm outline-none focus:border-[var(--gold)] focus:ring-1 focus:ring-[var(--gold)]'
@@ -1551,7 +1551,7 @@ export function MediaManager({
         <button type="button" onClick={() => setOpenSlug(null)} className={secondaryButton}>
           <ArrowLeft className="h-4 w-4" /> {only === 'hero' || only === 'showcase' ? 'Volver' : 'Volver a categorías'}
         </button>
-        <h2 className="mt-4 text-xl font-bold">{isShowcase ? 'Carrusel de la sección de oportunidad' : 'Carrusel de inicio'}</h2>
+        <h2 className="mt-4 text-xl font-bold">{isShowcase ? 'Fotos y vídeos del detalle de la oferta' : 'Carrusel de inicio'}</h2>
         {isShowcase ? (
           <p className="text-sm text-muted-foreground">
             Las fotos (y vídeos, si quieres) que se ven en el carrusel pequeño de la sección, una detrás de otra.
@@ -1930,7 +1930,7 @@ export function MediaManager({
     <div ref={topRef} className="mt-10 scroll-mt-4">
       {only === 'showcase' ? (
         <>
-          <h2 className="text-xl font-bold">Carrusel de la sección de oportunidad</h2>
+          <h2 className="text-xl font-bold">Fotos y vídeos del detalle de la oferta</h2>
           <p className="text-sm text-muted-foreground">
             Las fotos (y vídeos, si quieres) del carrusel pequeño que sale en la sección de debajo del descuento.
           </p>
@@ -1999,7 +1999,7 @@ export function MediaManager({
                 <Thumb
                   src={mediaOf(SHOWCASE)[0] ? thumbnailOf(mediaOf(SHOWCASE)[0]) : null}
                   kind="image"
-                  alt="Carrusel de la sección de oportunidad"
+                  alt="Fotos y vídeos del detalle de la oferta"
                 />
                 <div className="absolute inset-0 bg-gradient-to-t from-black/70 via-transparent to-transparent" />
                 <span className="absolute bottom-3 left-3 rounded-full bg-[var(--gold)] px-3 py-1 text-xs font-bold text-[var(--gold-foreground)]">

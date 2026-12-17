@@ -1,16 +1,15 @@
 'use client'
 
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { ChevronLeft, ChevronRight, Pause, Play, Sparkles } from 'lucide-react'
+import { ChevronLeft, ChevronRight, Pause, Play } from 'lucide-react'
 import { useA11y } from '@/components/accessibility-provider'
 import { useSite } from '@/components/site-provider'
-import { useQuote } from '@/components/quote-modal'
 import { playableVideoUrl, videoPosterUrl } from '@/lib/media-url'
 import { localizedOr, optimizeImage } from '@/lib/site-content'
 import type { Lang } from '@/lib/content'
 import { SHOWCASE_VIDEO_WIDTH, type ShowcaseData, type ShowcaseSlide } from '@/lib/showcase'
 
-// Sección «oportunidad» (debajo del banner de descuento): texto, botón y un carrusel pequeño de
+// Detalle de la oferta (dentro del banner de descuento): título, texto y un carrusel pequeño de
 // fotos o vídeos con ideas de para qué aprovechar la oferta. Todo se edita en el admin.
 // Los datos llegan ya leídos desde el servidor (lib/home-data.ts).
 
@@ -326,60 +325,32 @@ function ShowcaseCarousel({ slides: allSlides, lang }: { slides: ShowcaseSlide[]
   )
 }
 
-export function ShowcaseSection({ data }: { data: ShowcaseData }) {
+// El detalle de la oferta («¿En qué consiste?»): título, texto y carrusel. Ya no es una ventana aparte: se dibuja
+// dentro del mismo recuadro del banner de descuento (ver components/welcome-promo.tsx).
+export function ShowcaseDetail({ data }: { data: ShowcaseData }) {
   const { lang } = useSite()
-  const { open } = useQuote()
   const L = LABELS[lang]
   const { text, slides, carousel } = data
 
   // Cada idioma usa solo sus textos. El título, si se deja en blanco, lleva un texto de siempre;
-  // la insignia, el texto descriptivo y el botón solo salen si los escribes tú.
-  // Sin texto en el botón, no hay botón.
-  const badge = (lang === 'en' ? text.badgeEn : text.badgeEs).trim()
+  // el texto descriptivo solo sale si lo escribes tú.
   const title = (lang === 'en' ? text.titleEn : text.titleEs).trim() || L.title
   const body = (lang === 'en' ? text.textEn : text.textEs).trim()
-  const cta = (lang === 'en' ? text.ctaEn : text.ctaEs).trim()
   const hasCarousel = carousel && slides.length > 0
 
   return (
-    <section id="oportunidad" className="px-4 py-8 sm:px-6 lg:px-8">
-      <div className="mx-auto max-w-5xl">
-        <div className="relative overflow-hidden rounded-3xl border border-[var(--gold)]/30 bg-gradient-to-br from-card via-card to-[var(--gold)]/10 p-6 shadow-xl sm:p-10">
-          <div className="pointer-events-none absolute -left-16 -top-16 h-56 w-56 rounded-full bg-[var(--gold)]/15 blur-3xl" />
-          <div className={`relative grid items-center gap-x-10 gap-y-6 ${hasCarousel ? 'md:grid-cols-2' : ''}`}>
-            <div className={hasCarousel ? (cta ? 'md:col-start-1 md:row-start-1 md:self-end' : 'md:col-start-1 md:row-span-2 md:row-start-1 md:self-center') : ''}>
-              {badge && (
-                <span className="inline-flex items-center gap-2 rounded-full bg-[var(--gold)] px-3 py-1 text-xs font-bold uppercase tracking-wider text-[var(--gold-foreground)]">
-                  <Sparkles className="h-3.5 w-3.5" />
-                  {badge}
-                </span>
-              )}
-              <h2 className={`text-balance text-2xl font-extrabold sm:text-3xl ${badge ? 'mt-4' : ''}`}>{title}</h2>
-              {body && (
-                <p className="mt-3 whitespace-pre-line text-pretty text-base text-muted-foreground sm:text-lg">{body}</p>
-              )}
-            </div>
-
-            {hasCarousel && (
-              <div className="md:col-start-2 md:row-span-2 md:row-start-1 md:self-center">
-                <ShowcaseCarousel slides={slides} lang={lang} />
-              </div>
-            )}
-
-            {cta && (
-              <div className={hasCarousel ? 'md:col-start-1 md:row-start-2 md:self-start' : ''}>
-                <button
-                  type="button"
-                  onClick={() => open({ discount: true })}
-                  className="rounded-full bg-[var(--gold)] px-7 py-3.5 text-sm font-semibold text-[var(--gold-foreground)] shadow-lg transition hover:bg-[var(--gold-soft)]"
-                >
-                  {cta}
-                </button>
-              </div>
-            )}
-          </div>
+    <div id="oportunidad" className="relative mt-8 border-t border-[var(--gold)]/25 pt-8 sm:mt-10 sm:pt-10">
+      <div className={`grid items-center gap-x-10 gap-y-6 ${hasCarousel ? 'md:grid-cols-2' : ''}`}>
+        <div>
+          <h3 className="text-balance text-2xl font-extrabold sm:text-3xl">{title}</h3>
+          {body && <p className="mt-3 whitespace-pre-line text-pretty text-base text-muted-foreground sm:text-lg">{body}</p>}
         </div>
+        {hasCarousel && (
+          <div>
+            <ShowcaseCarousel slides={slides} lang={lang} />
+          </div>
+        )}
       </div>
-    </section>
+    </div>
   )
 }

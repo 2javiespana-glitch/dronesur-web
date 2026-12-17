@@ -6,7 +6,9 @@ import { Countdown } from '@/components/promo-countdown'
 import { useQuote } from '@/components/quote-modal'
 import { useA11y } from '@/components/accessibility-provider'
 import { Reveal, useInView } from '@/components/reveal'
+import { ShowcaseDetail } from '@/components/showcase-section'
 import type { PromoOverride } from '@/lib/home-data'
+import type { ShowcaseData } from '@/lib/showcase'
 
 // Destello dorado que cruza el banner de vez en cuando. Solo se mueve mientras el banner se ve en pantalla.
 function PromoShine() {
@@ -23,7 +25,16 @@ function PromoShine() {
   )
 }
 
-export function WelcomePromo({ override, endsAt }: { override: PromoOverride | null; endsAt?: number | null }) {
+// `showcase` = el detalle de la oferta (texto + carrusel). Si viene, sale dentro de este mismo recuadro.
+export function WelcomePromo({
+  override,
+  endsAt,
+  showcase,
+}: {
+  override: PromoOverride | null
+  endsAt?: number | null
+  showcase?: ShowcaseData | null
+}) {
   const { t, lang } = useSite()
   const { open } = useQuote()
   // Insignia, título y botón: si los dejas en blanco en el admin, se usa el texto de siempre.
@@ -78,6 +89,7 @@ export function WelcomePromo({ override, endsAt }: { override: PromoOverride | n
               {cta}
             </button>
           </div>
+          {showcase && <ShowcaseDetail data={showcase} />}
         </Reveal>
       </div>
     </section>

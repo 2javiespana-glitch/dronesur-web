@@ -36,6 +36,21 @@ type Review = {
 
 type Draft = Omit<Review, 'id'> & { date?: string } // date = 'YYYY-MM-DD' (vacío = hoy)
 
+// Título de cada paso dentro de un apartado del admin: círculo con el número + título + una línea de ayuda.
+function Step({ n, title, hint, first = false }: { n: number; title: string; hint?: string; first?: boolean }) {
+  return (
+    <div className={`flex items-start gap-3 ${first ? 'mt-6' : 'mt-10 border-t border-border pt-8'}`}>
+      <span className="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-full border border-[var(--gold)] text-xs font-bold text-gold">
+        {n}
+      </span>
+      <div>
+        <h3 className="text-lg font-bold">{title}</h3>
+        {hint && <p className="text-sm text-muted-foreground">{hint}</p>}
+      </div>
+    </div>
+  )
+}
+
 const EMPTY: Draft = { name: '', role: '', rating: 0, text: '', date: '' }
 
 export default function AdminPage() {
@@ -406,7 +421,7 @@ export default function AdminPage() {
 
   const INDEX: { id: string; label: string }[] = [
     { id: 'admin-inicio', label: 'Carrusel' },
-    { id: 'admin-descuento', label: 'Descuento' },
+    { id: 'admin-descuento', label: 'Oferta' },
     { id: 'admin-servicios', label: 'Servicios' },
     { id: 'admin-sobre', label: 'Sobre nosotros' },
     { id: 'admin-piloto', label: 'Piloto' },
@@ -522,12 +537,13 @@ export default function AdminPage() {
       <AdminAccordion
         id="admin-descuento"
         n={2}
-        title={'Banner de bienvenida y descuento'}
-        desc={'Eliges en qué web sale el descuento (la principal o /ual): el banner de debajo del carrusel, la casilla del formulario de presupuesto y la sección de oportunidad. Abajo editas los textos.'}
+        title={'Oferta y descuento'}
+        desc={'Todo lo de la oferta en un solo sitio, en orden: 1 activarla, 2 ponerle fecha de fin, 3 escribir el banner, 4 explicar en qué consiste (texto y fotos) y 5 ajustar la casilla del formulario. En la web sale como UN solo recuadro debajo del carrusel.'}
         open={isOpen('admin-descuento')}
         onToggle={() => toggleSection('admin-descuento')}
       >
         {/* Interruptor general: un solo botón para la web y para el formulario de presupuesto */}
+        <Step first n={1} title="Activar la oferta" hint="Enciéndela o apágala y elige en qué web se ve." />
         <label className="mt-4 flex items-center gap-2.5 rounded-xl border border-[var(--gold)]/40 bg-card px-4 py-3 text-sm font-semibold transition hover:bg-muted">
           <input
             type="checkbox"
@@ -550,8 +566,8 @@ export default function AdminPage() {
         <div className="mt-4 rounded-2xl border border-border bg-card p-5">
           <p className="text-sm font-bold">¿Dónde se ve el descuento?</p>
           <p className="mt-1 text-xs text-muted-foreground">
-            Sale siempre en uno de los dos sitios. Lo que elijas se aplica a la vez al banner, a la casilla del
-            formulario de presupuesto y a la sección de oportunidad. En el otro sitio no aparece nada de la oferta.
+            Sale siempre en uno de los dos sitios. Lo que elijas se aplica a la vez al banner, al detalle de la
+            oferta y a la casilla del formulario de presupuesto. En el otro sitio no aparece nada de la oferta.
           </p>
           <div
             role="radiogroup"
@@ -598,12 +614,13 @@ export default function AdminPage() {
         </div>
 
         {/* Programar el fin de la oferta: cuenta atrás visible para el cliente; al llegar a cero, la oferta desaparece sola */}
+        <Step n={2} title="Fecha de fin (opcional)" hint="Pon cuándo acaba y la web mostrará una cuenta atrás." />
         <div className="mt-4 rounded-2xl border border-border bg-card p-5">
           <p className="text-sm font-bold">Programar el fin de la oferta (opcional)</p>
           <p className="mt-1 text-xs text-muted-foreground">
             Pon el día y la hora en que acaba. Mientras tanto, el cliente ve una cuenta atrás en el banner. Cuando
-            llega a cero, la oferta desaparece sola de la web: el banner, la casilla del formulario, la sección de
-            oportunidad y el enlace «Promociones» del menú. La hora es siempre la de España (Madrid), estés donde estés. Sin fecha, la oferta no
+            llega a cero, la oferta desaparece sola de la web: el banner (con su detalle), la casilla del formulario
+            y el enlace «Promociones» del menú. La hora es siempre la de España (Madrid), estés donde estés. Sin fecha, la oferta no
             caduca.
           </p>
           <div className="mt-4 flex flex-wrap items-center gap-3">
@@ -656,13 +673,82 @@ export default function AdminPage() {
           </p>
         </div>
         {settingsError && <p className="mt-2 text-sm text-destructive">{settingsError}</p>}
-      {/* Panel: Texto del banner de descuento */}
-      <div className="mt-8">
-        <h3 className="text-lg font-bold">Texto del banner (debajo del carrusel)</h3>
-        <p className="text-sm text-muted-foreground">
-          Deja un campo en blanco para usar el texto de siempre. Rellénalo para
-          sustituirlo (ej. cambiar "15%" por "20%", o poner "Oferta Halloween").
-        </p>
+      {/* PASO 3: el banner (textos + letra pequeña en un solo recuadro) */}
+      <Step
+        n={3}
+        title="El banner"
+        hint="La parte de arriba del recuadro: insignia, título, texto, botón y condiciones. Deja un campo en blanco para usar el texto de siempre."
+      />
+      <form
+        onSubmit={(e) => {
+          e.preventDefault()
+          void settingsAuto.flush()
+        }}
+        className="mt-4 grid gap-6 rounded-2xl border border-border bg-card p-6 sm:grid-cols-2"
+      >
+        {(
+          [
+            { lang: 'Español', badge: 'badgeEs', title: 'titleEs', text: 'textEs', cta: 'ctaEs', fine: 'finePrintEs', finePh: 'Ej.: Descuento válido solo para particulares; no aplicable a empresas ni autónomos.' },
+            { lang: 'English', badge: 'badgeEn', title: 'titleEn', text: 'textEn', cta: 'ctaEn', fine: 'finePrintEn', finePh: 'E.g.: Discount valid for private individuals only; not applicable to companies or freelancers.' },
+          ] as const
+        ).map((col) => {
+          const setField = (key: keyof typeof settings.promoOverride, value: string) =>
+            setSettings((prev) => ({ ...prev, promoOverride: { ...prev.promoOverride, [key]: value } }))
+          const cls =
+            'w-full rounded-lg border border-input bg-background px-3 py-2 text-sm outline-none focus:border-[var(--gold)] focus:ring-1 focus:ring-[var(--gold)]'
+          return (
+            <div key={col.lang} className="space-y-3">
+              <h4 className="text-sm font-semibold text-muted-foreground">{col.lang}</h4>
+              <div>
+                <label className="mb-1 block text-xs font-medium">Insignia (ej. &quot;NUEVOS CLIENTES&quot;)</label>
+                <input value={settings.promoOverride[col.badge]} onChange={(e) => setField(col.badge, e.target.value)} className={cls} />
+              </div>
+              <div>
+                <label className="mb-1 block text-xs font-medium">Título (ej. &quot;15% de descuento&quot;)</label>
+                <input value={settings.promoOverride[col.title]} onChange={(e) => setField(col.title, e.target.value)} className={cls} />
+              </div>
+              <div>
+                <label className="mb-1 block text-xs font-medium">Texto descriptivo</label>
+                <textarea rows={2} value={settings.promoOverride[col.text]} onChange={(e) => setField(col.text, e.target.value)} className={`${cls} resize-none`} />
+              </div>
+              <div>
+                <label className="mb-1 block text-xs font-medium">Texto del botón</label>
+                <input value={settings.promoOverride[col.cta]} onChange={(e) => setField(col.cta, e.target.value)} className={cls} />
+              </div>
+              <div>
+                <label className="mb-1 block text-xs font-medium">Letra pequeña / condiciones (opcional)</label>
+                <textarea
+                  rows={3}
+                  value={settings.promoOverride[col.fine]}
+                  onChange={(e) => setField(col.fine, e.target.value)}
+                  maxLength={400}
+                  placeholder={col.finePh}
+                  className={`${cls} resize-none`}
+                />
+              </div>
+            </div>
+          )
+        })}
+        <div className="sm:col-span-2">
+          <p className="mb-2 text-xs text-muted-foreground">
+            La letra pequeña sale debajo de la cuenta atrás y también en la casilla del formulario de presupuesto.
+          </p>
+          <AutoSaveStatus status={settingsAuto.status} error={settingsAuto.error} />
+        </div>
+      </form>
+
+        {/* PASO 4: detalle de la oferta («¿En qué consiste?»), dentro del mismo recuadro del banner */}
+        <Step
+          n={4}
+          title="Detalle de la oferta («¿En qué consiste?»)"
+          hint="Va dentro del mismo recuadro, debajo del banner: un título, un texto y un carrusel de fotos o vídeos. Empieza oculto: prepáralo y actívalo cuando esté listo."
+        />
+        {visibilityToggle('showcase', 'Detalle de la oferta (texto y carrusel). Solo se ve si la oferta está activada', 'Mostrar')}
+        {visibilityToggle('showcaseCarousel', 'Carrusel de fotos y vídeos', 'Mostrar')}
+        {!settings.showcase && (
+          <p className="mt-2 text-xs text-muted-foreground">El detalle está oculto: ahora mismo en la web solo se ve el banner.</p>
+        )}
+        {settingsError && <p className="mt-2 text-sm text-destructive">{settingsError}</p>}
 
         <form
           onSubmit={(e) => {
@@ -673,120 +759,75 @@ export default function AdminPage() {
         >
           {(
             [
-              { lang: 'Español', badge: 'badgeEs', title: 'titleEs', text: 'textEs', cta: 'ctaEs' },
-              { lang: 'English', badge: 'badgeEn', title: 'titleEn', text: 'textEn', cta: 'ctaEn' },
+              {
+                lang: 'Español',
+                title: 'titleEs',
+                text: 'textEs',
+                ph: {
+                  title: 'Aprovecha la oportunidad',
+                  text: 'Ej.: Úsalo para presumir de viaje, enseñar tu casa o sorprender a tu pareja con una foto desde el aire.',
+                },
+              },
+              {
+                lang: 'English',
+                title: 'titleEn',
+                text: 'textEn',
+                ph: {
+                  title: 'Make the most of this opportunity',
+                  text: 'E.g.: Use it to show off a trip, showcase your home or surprise your partner with an aerial photo.',
+                },
+              },
             ] as const
           ).map((col) => (
             <div key={col.lang} className="space-y-3">
-              <h3 className="text-sm font-semibold text-muted-foreground">{col.lang}</h3>
-
-              <div>
-                <label className="mb-1 block text-xs font-medium">Insignia (ej. "NUEVOS CLIENTES")</label>
-                <input
-                  value={settings.promoOverride[col.badge]}
-                  onChange={(e) =>
-                    setSettings({
-                      ...settings,
-                      promoOverride: { ...settings.promoOverride, [col.badge]: e.target.value },
-                    })
-                  }
-                  className="w-full rounded-lg border border-input bg-background px-3 py-2 text-sm outline-none focus:border-[var(--gold)] focus:ring-1 focus:ring-[var(--gold)]"
-                />
-              </div>
-
-              <div>
-                <label className="mb-1 block text-xs font-medium">Título (ej. "15% de descuento")</label>
-                <input
-                  value={settings.promoOverride[col.title]}
-                  onChange={(e) =>
-                    setSettings({
-                      ...settings,
-                      promoOverride: { ...settings.promoOverride, [col.title]: e.target.value },
-                    })
-                  }
-                  className="w-full rounded-lg border border-input bg-background px-3 py-2 text-sm outline-none focus:border-[var(--gold)] focus:ring-1 focus:ring-[var(--gold)]"
-                />
-              </div>
-
-              <div>
-                <label className="mb-1 block text-xs font-medium">Texto descriptivo</label>
-                <textarea
-                  rows={2}
-                  value={settings.promoOverride[col.text]}
-                  onChange={(e) =>
-                    setSettings({
-                      ...settings,
-                      promoOverride: { ...settings.promoOverride, [col.text]: e.target.value },
-                    })
-                  }
-                  className="w-full resize-none rounded-lg border border-input bg-background px-3 py-2 text-sm outline-none focus:border-[var(--gold)] focus:ring-1 focus:ring-[var(--gold)]"
-                />
-              </div>
-
-              <div>
-                <label className="mb-1 block text-xs font-medium">Texto del botón</label>
-                <input
-                  value={settings.promoOverride[col.cta]}
-                  onChange={(e) =>
-                    setSettings({
-                      ...settings,
-                      promoOverride: { ...settings.promoOverride, [col.cta]: e.target.value },
-                    })
-                  }
-                  className="w-full rounded-lg border border-input bg-background px-3 py-2 text-sm outline-none focus:border-[var(--gold)] focus:ring-1 focus:ring-[var(--gold)]"
-                />
-              </div>
+              <h4 className="text-sm font-semibold text-muted-foreground">{col.lang}</h4>
+              {(
+                [
+                  { key: col.title, label: 'Título', max: SHOWCASE_LIMITS.title, ph: col.ph.title, area: false },
+                  { key: col.text, label: 'Texto descriptivo (opcional)', max: SHOWCASE_LIMITS.text, ph: col.ph.text, area: true },
+                ] as const
+              ).map((f) => {
+                const value = settings.showcaseText[f.key]
+                const onChange = (v: string) =>
+                  setSettings((prev) => ({ ...prev, showcaseText: { ...prev.showcaseText, [f.key]: v } }))
+                const cls =
+                  'w-full rounded-lg border border-input bg-background px-3 py-2 text-sm outline-none focus:border-[var(--gold)] focus:ring-1 focus:ring-[var(--gold)]'
+                return (
+                  <div key={f.key}>
+                    <label className="mb-1 flex justify-between text-xs font-medium">
+                      <span>{f.label}</span>
+                      <span className="text-muted-foreground">
+                        {value.length}/{f.max}
+                      </span>
+                    </label>
+                    {f.area ? (
+                      <textarea rows={5} value={value} maxLength={f.max} placeholder={f.ph} onChange={(e) => onChange(e.target.value)} className={`${cls} resize-none`} />
+                    ) : (
+                      <input value={value} maxLength={f.max} placeholder={f.ph} onChange={(e) => onChange(e.target.value)} className={cls} />
+                    )}
+                  </div>
+                )
+              })}
             </div>
           ))}
-
           <div className="sm:col-span-2">
+            <p className="mb-2 text-xs text-muted-foreground">Si dejas el título en blanco, se usa el texto de siempre (el que ves en gris).</p>
             <AutoSaveStatus status={settingsAuto.status} error={settingsAuto.error} />
           </div>
         </form>
-      </div>
 
+        <MediaManager password={pass} only="showcase" />
 
-      {/* Panel: Letra pequeña del descuento (sale en el banner y en la casilla del formulario) */}
-      <div className="mt-8">
-        <h3 className="text-lg font-bold">Letra pequeña del descuento (condiciones)</h3>
-        <p className="text-sm text-muted-foreground">
-          Texto pequeño que sale debajo del texto del descuento, tanto en el banner como en la casilla del
-          formulario de presupuesto. Úsalo para poner condiciones (por ejemplo, que solo vale para particulares).
-          Déjalo en blanco para no mostrar nada.
-        </p>
-        <div className="mt-4 grid gap-6 rounded-2xl border border-border bg-card p-6 sm:grid-cols-2">
-          {(
-            [
-              { lang: 'Español', field: 'finePrintEs', placeholder: 'Ej.: Descuento válido solo para particulares; no aplicable a empresas ni autónomos.' },
-              { lang: 'English', field: 'finePrintEn', placeholder: 'E.g.: Discount valid for private individuals only; not applicable to companies or freelancers.' },
-            ] as const
-          ).map((col) => (
-            <div key={col.lang} className="space-y-3">
-              <h3 className="text-sm font-semibold text-muted-foreground">{col.lang}</h3>
-              <textarea
-                rows={3}
-                value={settings.promoOverride[col.field]}
-                onChange={(e) =>
-                  setSettings((prev) => ({
-                    ...prev,
-                    promoOverride: { ...prev.promoOverride, [col.field]: e.target.value },
-                  }))
-                }
-                maxLength={400}
-                placeholder={col.placeholder}
-                className="w-full resize-none rounded-lg border border-input bg-background px-3 py-2 text-sm outline-none focus:border-[var(--gold)] focus:ring-1 focus:ring-[var(--gold)]"
-              />
-            </div>
-          ))}
-          <div className="sm:col-span-2">
-            <AutoSaveStatus status={settingsAuto.status} error={settingsAuto.error} />
-          </div>
-        </div>
-      </div>
-
+        {/* PASO 5: casilla del formulario (ajuste avanzado, plegado) */}
+        <Step n={5} title="Casilla del formulario de presupuesto" hint="Ajuste avanzado. Normalmente no hace falta tocarlo." />
+        <details className="mt-4 rounded-2xl border border-border bg-card">
+          <summary className="cursor-pointer select-none px-5 py-4 text-sm font-semibold">
+            Cambiar los textos de la casilla «Aplicar mi descuento» del formulario
+          </summary>
+          <div className="px-5 pb-5">
       {/* Panel: Casilla de descuento del formulario de presupuesto */}
       <div className="mt-8">
-        <h3 className="text-lg font-bold">Texto de la casilla (formulario de presupuesto)</h3>
+        <h4 className="text-sm font-bold">Texto de la casilla (formulario de presupuesto)</h4>
         <p className="text-sm text-muted-foreground">
           Es el cuadro con la casilla que sale dentro del formulario de presupuesto («Aplicar mi 15% de
           descuento de bienvenida…»). Sale en la misma web que el banner (la que elijas arriba); aquí solo cambias sus textos.
@@ -849,125 +890,8 @@ export default function AdminPage() {
 
 
 
-        {/* Sección de oportunidad: dentro del descuento, activable y desactivable */}
-        <div className="mt-12 border-t border-border pt-8">
-          <h3 className="text-lg font-bold">Sección de oportunidad (opcional)</h3>
-          <p className="text-sm text-muted-foreground">
-            Una sección debajo del banner de descuento: un texto, un botón y, si quieres, un carrusel pequeño de fotos
-            con ideas de para qué aprovechar la oferta. Sirve para explicar el descuento de ahora o el de mañana. Sale
-            en la misma web que el descuento.
-          </p>
-        <p className="mt-3 rounded-xl border border-border bg-card px-4 py-3 text-xs text-muted-foreground">
-          Esta sección empieza <span className="font-semibold text-foreground">oculta</span>. Prepara los textos y las
-          fotos de abajo y, cuando esté lista, marca la casilla para que se vea en la web.
-        </p>
-        {visibilityToggle('showcase', 'Sección de oportunidad (solo se ve si «Mostrar descuento» está activado)')}
-        {visibilityToggle('showcaseCarousel', 'Carrusel de fotos', 'Mostrar dentro de la sección')}
-        {!settings.showcase && settings.showcaseCarousel && (
-          <p className="mt-2 text-xs text-muted-foreground">
-            El carrusel solo se ve si la sección está activada.
-          </p>
-        )}
-        {settingsError && <p className="mt-2 text-sm text-destructive">{settingsError}</p>}
-
-        <div className="mt-8">
-          <h3 className="text-lg font-bold">Texto de la sección</h3>
-          <p className="text-sm text-muted-foreground">
-            El título, si lo dejas en blanco, usa el texto de siempre (el que ves en gris). La insignia, el texto
-            descriptivo y el botón solo salen si los escribes: si dejas el botón en blanco, no sale ningún botón. El
-            botón abre el formulario de presupuesto.
-          </p>
-          <form
-            onSubmit={(e) => {
-              e.preventDefault()
-              void settingsAuto.flush()
-            }}
-            className="mt-4 grid gap-6 rounded-2xl border border-border bg-card p-6 sm:grid-cols-2"
-          >
-            {(
-              [
-                {
-                  lang: 'Español',
-                  badge: 'badgeEs',
-                  title: 'titleEs',
-                  text: 'textEs',
-                  cta: 'ctaEs',
-                  ph: {
-                    badge: 'Ej.: Hasta 2027',
-                    title: 'Aprovecha la oportunidad',
-                    text: 'Ej.: Úsalo para presumir de viaje, enseñar tu casa o sorprender a tu pareja con una foto desde el aire.',
-                    cta: 'Ej.: ¡Aprovecha la oportunidad! (en blanco = sin botón)',
-                  },
-                },
-                {
-                  lang: 'English',
-                  badge: 'badgeEn',
-                  title: 'titleEn',
-                  text: 'textEn',
-                  cta: 'ctaEn',
-                  ph: {
-                    badge: 'E.g.: Until 2027',
-                    title: 'Make the most of this opportunity',
-                    text: 'E.g.: Use it to show off a trip, showcase your home or surprise your partner with an aerial photo.',
-                    cta: 'E.g.: Take the opportunity! (blank = no button)',
-                  },
-                },
-              ] as const
-            ).map((col) => (
-              <div key={col.lang} className="space-y-3">
-                <h3 className="text-sm font-semibold text-muted-foreground">{col.lang}</h3>
-                {(
-                  [
-                    { key: col.badge, label: 'Insignia (opcional)', max: SHOWCASE_LIMITS.badge, ph: col.ph.badge, area: false },
-                    { key: col.title, label: 'Título', max: SHOWCASE_LIMITS.title, ph: col.ph.title, area: false },
-                    { key: col.text, label: 'Texto descriptivo (opcional)', max: SHOWCASE_LIMITS.text, ph: col.ph.text, area: true },
-                    { key: col.cta, label: 'Texto del botón', max: SHOWCASE_LIMITS.cta, ph: col.ph.cta, area: false },
-                  ] as const
-                ).map((f) => {
-                  const value = settings.showcaseText[f.key]
-                  const onChange = (v: string) =>
-                    setSettings((prev) => ({ ...prev, showcaseText: { ...prev.showcaseText, [f.key]: v } }))
-                  const cls =
-                    'w-full rounded-lg border border-input bg-background px-3 py-2 text-sm outline-none focus:border-[var(--gold)] focus:ring-1 focus:ring-[var(--gold)]'
-                  return (
-                    <div key={f.key}>
-                      <label className="mb-1 flex justify-between text-xs font-medium">
-                        <span>{f.label}</span>
-                        <span className="text-muted-foreground">
-                          {value.length}/{f.max}
-                        </span>
-                      </label>
-                      {f.area ? (
-                        <textarea
-                          rows={4}
-                          value={value}
-                          maxLength={f.max}
-                          placeholder={f.ph}
-                          onChange={(e) => onChange(e.target.value)}
-                          className={`${cls} resize-none`}
-                        />
-                      ) : (
-                        <input
-                          value={value}
-                          maxLength={f.max}
-                          placeholder={f.ph}
-                          onChange={(e) => onChange(e.target.value)}
-                          className={cls}
-                        />
-                      )}
-                    </div>
-                  )
-                })}
-              </div>
-            ))}
-            <div className="sm:col-span-2">
-              <AutoSaveStatus status={settingsAuto.status} error={settingsAuto.error} />
-            </div>
-          </form>
-        </div>
-
-        <MediaManager password={pass} only="showcase" />
-        </div>
+          </div>
+        </details>
       </AdminAccordion>
 
       {/* 4 · SERVICIOS (categorías, fotos y vídeos) */}
