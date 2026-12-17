@@ -21,7 +21,7 @@ const CSS = `
 .cmap .yellow{--idle:#fdf4cc;--dark:#d9a400;--side:#7a5c00}
 .cmap .on .face{fill:var(--idle)}
 .cmap .side{fill:var(--side);opacity:0;transition:transform .45s,opacity .2s}
-.cmap text{font-size:28px;font-weight:700;text-anchor:middle;pointer-events:none;fill:#1a1a1a}
+.cmap text{font-size:32px;font-weight:700;text-anchor:middle;pointer-events:none;fill:#1a1a1a}
 .cmap .off text{fill:#777}
 .cmap .hot .lift{transform:translateY(-36px)}
 .cmap .hot .face{fill:var(--dark)}
@@ -35,8 +35,7 @@ const CSS = `
 @keyframes cmap-wave{45%{transform:translateY(-46px)}75%{transform:translateY(5px)}}
 @keyframes cmap-dark{45%{fill:var(--dark)}}
 @keyframes cmap-side{20%,60%{opacity:1}45%{opacity:1;transform:translateY(-30px)}}
-.cmap .hit{fill:transparent;cursor:pointer;outline:none}
-.cmap .hit:focus-visible{stroke:#000;stroke-width:6}
+.cmap .hit{fill:transparent;cursor:pointer}
 @media (prefers-reduced-motion:reduce){.cmap *{animation:none!important;transition:none!important}}
 `
 
@@ -62,7 +61,7 @@ export function CoverageMap() {
   }, [])
 
   return (
-    <div ref={ref} className="cmap mx-auto mt-6 w-full max-w-md">
+    <div ref={ref} className="cmap mx-auto mt-6 w-full max-w-xs">
       <style>{CSS}</style>
       <svg
         viewBox="0 0 1000 630"
@@ -94,12 +93,9 @@ export function CoverageMap() {
             key={p.name}
             className="hit"
             d={p.d}
-            tabIndex={0}
-            aria-label={`${p.name}: ${lang === 'en' ? 'covered' : 'cubierta'}`}
             onPointerEnter={() => setHot(p.name)}
             onPointerLeave={() => setHot(null)}
-            onFocus={() => setHot(p.name)}
-            onBlur={() => setHot(null)}
+            onPointerCancel={() => setHot(null)}
           />
         ))}
       </svg>
