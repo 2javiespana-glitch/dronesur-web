@@ -13,6 +13,28 @@ import { useA11y } from '@/components/accessibility-provider'
 
 export type RevealPhase = 'idle' | 'hidden' | 'shown'
 
+// UN solo IntersectionObserver para todos los bloques de la página (antes había uno por bloque), y sin
+// leer medidas del layout: el propio observador dice, en su primera respuesta, si el bloque ya estaba a la vista.
+let sharedObserver: IntersectionObserver | null = null
+const listeners = new WeakMap<Element, (entry: IntersectionObserverEntry) => void>()
+
+function watch(el: Element, onEntry: (entry: IntersectionObserverEntry) => void): () => void {
+  if (!sharedObserver) {
+    sharedObserver = new IntersectionObserver(
+      (entries) => {
+        for (const entry of entries) listeners.get(entry.target)?.(entry)
+      },
+      { rootMargin: '0px 0px -8% 0px' },
+    )
+  }
+  listeners.set(el, onEntry)
+  sharedObserver.observe(el)
+  return () => {
+    listeners.delete(el)
+    sharedObserver?.unobserve(el)
+  }
+}
+
 // idle = se ve tal cual · hidden = esperando a entrar en pantalla · shown = ha entrado (se anima una vez)
 export function useReveal<T extends HTMLElement = HTMLElement>() {
   const ref = useRef<T>(null)
@@ -25,23 +47,23 @@ export function useReveal<T extends HTMLElement = HTMLElement>() {
       setPhase('idle')
       return
     }
-    // Ya está en pantalla (o por encima, si se recargó a mitad de página): se deja verlo sin animación.
-    if (el.getBoundingClientRect().top < window.innerHeight * 0.9) {
-      setPhase('idle')
-      return
-    }
-    setPhase('hidden')
-    const observer = new IntersectionObserver(
-      (entries) => {
-        if (entries.some((e) => e.isIntersecting)) {
-          setPhase('shown')
-          observer.disconnect()
-        }
-      },
-      { threshold: 0.08, rootMargin: '0px 0px -6% 0px' },
-    )
-    observer.observe(el)
-    return () => observer.disconnect()
+    let first = true
+    const stop = watch(el, (entry) => {
+      const wasFirst = first
+      first = false
+      if (entry.isIntersecting) {
+        // Si ya estaba a la vista al cargar: se deja verlo sin animar. Si no, ahora sí entra.
+        setPhase(wasFirst ? 'idle' : 'shown')
+        stop()
+      } else if (wasFirst) {
+        // Por encima de la pantalla (página recargada a mitad) = visible; por debajo = oculto hasta llegar.
+        if (entry.boundingClientRect.top < 0) {
+          setPhase('idle')
+          stop()
+        } else setPhase('hidden')
+      }
+    })
+    return stop
   }, [reduceMotion])
 
   return { ref, phase }
@@ -96,33 +118,36 @@ export function useInView<T extends HTMLElement = HTMLElement>(threshold = 0.1) 
 }
 
 // Número que sube desde 0 hasta `value` cuando aparece en pantalla.
+// El número se escribe directamente en el texto (sin que React repinte el componente en cada fotograma).
 export function CountUp({ value, duration = 1400 }: { value: number; duration?: number }) {
   const { ref, phase } = useReveal<HTMLSpanElement>()
-  const [n, setN] = useState(value)
 
   useEffect(() => {
+    const el = ref.current
+    if (!el) return
     if (phase === 'idle') {
-      setN(value)
+      el.textContent = String(value)
       return
     }
     if (phase === 'hidden') {
-      setN(0)
+      el.textContent = '0'
       return
     }
     let frame = 0
     const start = performance.now()
     const step = (now: number) => {
       const p = Math.min(1, (now - start) / duration)
-      setN(Math.round(value * (1 - Math.pow(1 - p, 3)))) // frena suavemente al final
+      el.textContent = String(Math.round(value * (1 - Math.pow(1 - p, 3)))) // frena suavemente al final
       if (p < 1) frame = requestAnimationFrame(step)
     }
     frame = requestAnimationFrame(step)
     return () => cancelAnimationFrame(frame)
-  }, [phase, value, duration])
+  }, [phase, value, duration, ref])
 
+  // key = value: si la cifra cambia, se crea de nuevo y React no pelea con el texto que escribimos a mano.
   return (
-    <span ref={ref} className="tabular-nums">
-      {n}
+    <span key={value} ref={ref} className="tabular-nums" suppressHydrationWarning>
+      {value}
     </span>
   )
 }

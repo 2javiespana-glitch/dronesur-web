@@ -103,39 +103,58 @@ export function SiteHeader({ sections }: { sections?: VisibilitySettings } = {})
     (l) => (l.section !== 'promo' || (settings.promo === true && !promoGone)) && (!l.section || settings[l.section] !== false),
   )
 
-  // Barra dorada de progreso y enlace de la sección actual. Un solo listener de scroll, limitado a un cálculo por
-  // fotograma; la barra se mueve escribiendo directamente su transform (sin repintar React en cada píxel).
+  // Barra dorada de progreso y enlace de la sección actual.
+  //  · La barra: un listener de scroll que solo lee scrollY y escribe un transform (máx. un cálculo por fotograma).
+  //    La altura total de la página se mide solo cuando cambia (ResizeObserver), no en cada scroll.
+  //  · La sección actual: la decide un IntersectionObserver (la que cruza el 30 % de la pantalla), sin medir
+  //    nada durante el scroll.
   const idsKey = visibleLinks.map((l) => l.href.split('#')[1] ?? '').join(',')
   useEffect(() => {
-    let frame = 0
-    const update = () => {
-      frame = 0
-      const max = document.documentElement.scrollHeight - window.innerHeight
-      const progress = max > 0 ? Math.min(1, Math.max(0, window.scrollY / max)) : 0
-      if (progressRef.current) progressRef.current.style.transform = `scaleX(${progress})`
+    const els = idsKey
+      .split(',')
+      .map((id) => (id ? document.getElementById(id) : null))
+      .filter((el): el is HTMLElement => !!el)
+    const lastId = els.length ? els[els.length - 1].id : ''
 
-      // La sección actual es la última cuyo comienzo ya ha pasado el 30 % de la altura de la pantalla.
-      // Si se llega al final de la página, cuenta la última.
-      const line = window.innerHeight * 0.3
-      const atBottom = max > 0 && window.scrollY >= max - 4
-      let current = ''
-      for (const id of idsKey.split(',')) {
-        const el = id ? document.getElementById(id) : null
-        if (!el) continue
-        if (atBottom || el.getBoundingClientRect().top <= line) current = id
-      }
-      setActiveId(current)
+    let max = 0
+    const measure = () => {
+      max = document.documentElement.scrollHeight - window.innerHeight
+    }
+    measure()
+
+    let frame = 0
+    const paint = () => {
+      frame = 0
+      const y = window.scrollY
+      if (progressRef.current) progressRef.current.style.transform = `scaleX(${max > 0 ? Math.min(1, Math.max(0, y / max)) : 0})`
+      if (lastId && max > 0 && y >= max - 4) setActiveId(lastId) // al llegar al final cuenta la última sección
     }
     const onScroll = () => {
-      if (!frame) frame = requestAnimationFrame(update)
+      if (!frame) frame = requestAnimationFrame(paint)
     }
-    update()
+    paint()
     window.addEventListener('scroll', onScroll, { passive: true })
-    window.addEventListener('resize', onScroll)
+    window.addEventListener('resize', measure)
+    const resizeObserver = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(measure) : null
+    resizeObserver?.observe(document.body)
+
+    const sectionObserver =
+      els.length && typeof IntersectionObserver !== 'undefined'
+        ? new IntersectionObserver(
+            (entries) => {
+              for (const entry of entries) if (entry.isIntersecting) setActiveId(entry.target.id)
+            },
+            { rootMargin: '-30% 0px -70% 0px' },
+          )
+        : null
+    els.forEach((el) => sectionObserver?.observe(el))
+
     return () => {
       if (frame) cancelAnimationFrame(frame)
       window.removeEventListener('scroll', onScroll)
-      window.removeEventListener('resize', onScroll)
+      window.removeEventListener('resize', measure)
+      resizeObserver?.disconnect()
+      sectionObserver?.disconnect()
     }
   }, [idsKey, pathname])
 

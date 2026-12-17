@@ -308,6 +308,7 @@
 /* Banner de oferta: un destello dorado cruza de vez en cuando. */
 .promo-shine {
   animation: promo-shine 7s ease-in-out infinite;
+  will-change: transform;
 }
 @keyframes promo-shine {
   0%,
