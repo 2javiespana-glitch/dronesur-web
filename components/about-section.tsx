@@ -43,7 +43,7 @@ export function AboutSection({ content }: { content: SiteContent['about'] }) {
             // Mientras no subas una foto, se ve esto en vez de una imagen rota.
             <div className="flex h-full w-full items-center justify-center bg-gradient-to-br from-[#0b0e14] to-[#1a1f2b]">
               <span className="text-2xl font-extrabold tracking-wide text-white/60 sm:text-3xl">
-                Drone<span className="text-[var(--gold)]">sur</span>
+                Drone<span className="text-gold">sur</span>
               </span>
             </div>
           )}

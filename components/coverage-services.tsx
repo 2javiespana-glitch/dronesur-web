@@ -54,7 +54,7 @@ export function CoverageServices() {
             {/* Included services */}
             <Reveal delay={120} className="rounded-2xl border border-border bg-card p-8">
               <h3 className="text-xl font-bold">
-                {lang === 'en' ? 'What service am I paying for?' : '¿Qué servicio estoy pagando?'}
+                {lang === 'en' ? 'What service am I paying for?' : '¿Qué servicio estás pagando?'}
               </h3>
               <ul className="mt-6 space-y-4">
                 {included.map((key) => (

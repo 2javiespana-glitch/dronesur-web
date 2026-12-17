@@ -516,7 +516,7 @@ export function Hero({ videos, music, scrollTo = 'servicios', title }: HeroProps
           <div className="pointer-events-auto flex min-w-0 justify-end">
             <a
               href="#servicios"
-              className="animate-fade-up rounded-full border border-white/40 bg-white/10 px-3.5 py-1.5 text-xs font-semibold text-white backdrop-blur-sm transition hover:bg-white/20"
+              className="animate-fade-up rounded-full border border-white/50 bg-black/40 px-3.5 py-1.5 text-xs font-semibold text-white shadow-lg backdrop-blur-sm transition hover:bg-black/60"
             >
               {t('hero.services')}
             </a>
@@ -568,16 +568,13 @@ export function Hero({ videos, music, scrollTo = 'servicios', title }: HeroProps
       {/* ---------- ESCRITORIO: igual que siempre, vídeo a pantalla completa con el texto encima ---------- */}
       <div className="absolute inset-0 hidden sm:block">
         {renderSlides(false)}
-        {/* Sin oscurecer el vídeo ni la parte de arriba. Solo dos degradados, ambos abajo (el primero queda por encima del segundo):
-            1) una transición corta del vídeo al fondo de la web (negro en modo oscuro, claro en modo claro);
-            2) una sombra suave en la parte baja, para que el texto blanco se lea bien. */}
+        {/* Sin oscurecer el vídeo ni la parte de arriba. Solo una sombra muy tenue en la parte baja, para que el texto
+            blanco se lea bien. Ya no hay degradado hacia el color de fondo de la web (en modo claro se veía blanco y forzado). */}
         <div
           className="pointer-events-none absolute inset-0"
           style={{
-            background: [
-              'linear-gradient(to top, var(--background) 0%, color-mix(in srgb, var(--background) 0%, transparent) 14%)',
-              'linear-gradient(to top, rgba(0,0,0,0.6) 0%, rgba(0,0,0,0.35) 28%, rgba(0,0,0,0) 58%)',
-            ].join(', '),
+            background:
+              'linear-gradient(to top, rgba(0,0,0,0.32) 0%, rgba(0,0,0,0.14) 24%, rgba(0,0,0,0) 48%)',
           }}
         />
 

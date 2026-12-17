@@ -146,6 +146,8 @@ export function SiteHeader({ sections }: { sections?: VisibilitySettings } = {})
 
   return (
     <header
+      // Con el fondo oscuro fijo, el dorado de los textos es el brillante; con el fondo claro, el dorado más oscuro (se lee mejor).
+      style={onDark ? ({ '--gold-text': 'var(--gold-soft)' } as React.CSSProperties) : undefined}
       className={`fixed inset-x-0 top-0 z-50 transition-all duration-300 ${
         scrolled
           ? 'border-b border-border bg-background/80 backdrop-blur-xl'
