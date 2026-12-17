@@ -3,6 +3,7 @@
 import { ShieldCheck, Usb } from 'lucide-react'
 import { useSite } from '@/components/site-provider'
 import { SwissTransferIcon, TelegramIcon } from '@/components/icons'
+import { Reveal } from '@/components/reveal'
 
 export function LegalSection() {
   const { t } = useSite()
@@ -17,7 +18,7 @@ export function LegalSection() {
   return (
     <section id="garantia-legal" className="px-4 py-16 sm:px-6 lg:px-8">
       <div className="mx-auto max-w-5xl">
-        <div className="rounded-3xl border border-border bg-card p-8 sm:p-12">
+        <Reveal className="rounded-3xl border border-border bg-card p-8 sm:p-12">
           <div className="flex items-center gap-3">
             <span className="flex h-12 w-12 items-center justify-center rounded-full bg-[var(--gold)]/15 text-gold">
               <ShieldCheck className="h-6 w-6" />
@@ -57,7 +58,7 @@ export function LegalSection() {
               ))}
             </div>
           </div>
-        </div>
+        </Reveal>
       </div>
     </section>
   )

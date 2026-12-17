@@ -3,6 +3,7 @@
 import Image from 'next/image'
 import { useSite } from '@/components/site-provider'
 import { type SiteContent, localizedOr, optimizeImage } from '@/lib/site-content'
+import { CountUpText, Reveal } from '@/components/reveal'
 
 // Los textos y la foto se pueden cambiar desde el admin ("Sobre Dronesur").
 // Si no has puesto nada, se usan los textos de siempre.
@@ -22,13 +23,13 @@ export function AboutSection({ content }: { content: SiteContent['about'] }) {
     <section id="sobre" className="px-4 py-16 sm:px-6 lg:px-8">
       <div className="mx-auto grid max-w-7xl gap-x-10 gap-y-8 lg:grid-cols-2 lg:gap-y-0">
         {/* 1) Título: en móvil va arriba del todo; en ordenador queda en la columna derecha */}
-        <div className="lg:col-start-2 lg:row-start-1 lg:self-end">
+        <Reveal className="lg:col-start-2 lg:row-start-1 lg:self-end">
           <h2 className="text-3xl font-extrabold sm:text-4xl">{t('about.title')}</h2>
           <div className="mt-5 h-1 w-16 rounded-full bg-[var(--gold)]" />
-        </div>
+        </Reveal>
 
         {/* 2) Foto: cuadrada (así entra entero un logo o una foto cuadrada) y sin degradado encima. Debajo del título en móvil; a la izquierda, ocupando todo el alto, en ordenador */}
-        <div className="relative aspect-square overflow-hidden rounded-3xl border border-border lg:col-start-1 lg:row-span-2 lg:row-start-1 lg:self-center">
+        <Reveal className="relative aspect-square overflow-hidden rounded-3xl border border-border lg:col-start-1 lg:row-span-2 lg:row-start-1 lg:self-center">
           {content.image ? (
             <Image
               src={optimizeImage(content.image, 1200)}
@@ -46,10 +47,10 @@ export function AboutSection({ content }: { content: SiteContent['about'] }) {
               </span>
             </div>
           )}
-        </div>
+        </Reveal>
 
         {/* 3) Textos y cifras */}
-        <div className="lg:col-start-2 lg:row-start-2 lg:self-start">
+        <Reveal delay={120} className="lg:col-start-2 lg:row-start-2 lg:self-start">
           <p className="whitespace-pre-line leading-relaxed text-muted-foreground lg:mt-6">{p1}</p>
           <p className="mt-4 whitespace-pre-line leading-relaxed text-muted-foreground">{p2}</p>
 
@@ -59,12 +60,15 @@ export function AboutSection({ content }: { content: SiteContent['about'] }) {
                 key={s.label}
                 className="min-w-0 rounded-2xl border border-border bg-card p-3 text-center sm:p-4"
               >
-                <p className="text-2xl font-extrabold text-gold sm:text-3xl">{s.value}</p>
+                {/* Las cifras suben desde 0 cuando aparecen en pantalla */}
+                <p className="text-2xl font-extrabold text-gold sm:text-3xl">
+                  <CountUpText value={s.value} />
+                </p>
                 <p className="mt-1 break-words text-xs text-muted-foreground">{s.label}</p>
               </div>
             ))}
           </div>
-        </div>
+        </Reveal>
       </div>
     </section>
   )

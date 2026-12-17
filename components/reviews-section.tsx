@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react'
 import { Star, Loader2, CheckCircle2 } from 'lucide-react'
 import { LEGAL } from '@/lib/legal'
 import { useSite } from '@/components/site-provider'
+import { Reveal } from '@/components/reveal'
 
 type Review = {
   id: string
@@ -111,7 +112,7 @@ export function ReviewsSection() {
 
   return (
     <section id="resenas" className="mx-auto max-w-6xl px-4 py-16 sm:px-6 lg:px-8">
-      <div className="mx-auto mb-10 max-w-2xl text-center">
+      <Reveal className="mx-auto mb-10 max-w-2xl text-center">
         <h2 className="text-3xl font-extrabold sm:text-4xl">{es ? 'Reseñas de clientes' : 'Customer reviews'}</h2>
         {showAverage && (
           <div className="mt-3 flex items-center justify-center gap-2">
@@ -124,7 +125,7 @@ export function ReviewsSection() {
           </div>
         )}
         <div className="mx-auto mt-5 h-1 w-16 rounded-full bg-[var(--gold)]" />
-      </div>
+      </Reveal>
 
       {loading ? (
         <div className="flex justify-center py-10 text-muted-foreground">
@@ -138,9 +139,10 @@ export function ReviewsSection() {
         </p>
       ) : (
         <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3">
-          {reviews.map((r) => (
-            <div
+          {reviews.map((r, i) => (
+            <Reveal
               key={r.id}
+              delay={(i % 3) * 90}
               className="flex flex-col rounded-2xl border border-border bg-card p-5"
             >
               <Stars value={r.rating} />
@@ -158,7 +160,7 @@ export function ReviewsSection() {
                   {timeAgo(r.createdAt, es)}
                 </span>
               </div>
-            </div>
+            </Reveal>
           ))}
         </div>
       )}

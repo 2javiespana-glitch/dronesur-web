@@ -58,6 +58,9 @@ function ShowcaseCarousel({ slides: allSlides, lang }: { slides: ShowcaseSlide[]
   const [failed, setFailed] = useState<Set<string>>(() => new Set()) // fotos o vídeos que no cargan: se saltan
   const [loaded, setLoaded] = useState<Set<string>>(() => new Set()) // fotos que ya se ven
   const [kept, setKept] = useState<Set<string>>(() => new Set()) // fotos cuya descarga ya se ha pedido
+  // De qué foto venimos y hacia dónde vamos (1 = adelante, -1 = atrás): la foto que sale se desliza hacia un
+  // lado y la que entra llega del otro.
+  const [motion, setMotion] = useState({ from: -1, dir: 1 })
   const rootRef = useRef<HTMLDivElement>(null)
   const videoRef = useRef<HTMLVideoElement>(null)
   const swipeStart = useRef<number | null>(null)
@@ -73,8 +76,16 @@ function ShowcaseCarousel({ slides: allSlides, lang }: { slides: ShowcaseSlide[]
   const markFailed = useCallback((id: string) => setFailed((s) => (s.has(id) ? s : new Set(s).add(id))), [])
   const markLoaded = useCallback((id: string) => setLoaded((s) => (s.has(id) ? s : new Set(s).add(id))), [])
 
+  const move = (to: number, dir: 1 | -1) => {
+    setMotion({ from: safeIndex, dir })
+    setIndex(to)
+  }
   const go = (to: number) => {
-    if (count > 0) setIndex(((to % count) + count) % count)
+    if (count === 0) return
+    const target = ((to % count) + count) % count
+    // Con las flechas manda el sentido de la flecha (también al dar la vuelta del final al principio).
+    const dir: 1 | -1 = to === safeIndex - 1 ? -1 : to === safeIndex + 1 ? 1 : target >= safeIndex ? 1 : -1
+    move(target, dir)
   }
 
   // Solo se mueve y reproduce mientras se ve en pantalla (y los vídeos no se descargan antes de llegar aquí).
@@ -128,7 +139,7 @@ function ShowcaseCarousel({ slides: allSlides, lang }: { slides: ShowcaseSlide[]
   useEffect(() => {
     if (!autoplay || !currentKind) return
     const wait = currentKind === 'video' ? VIDEO_MAX_MS : currentReady ? SLIDE_MS : LOAD_WAIT_MS
-    const timer = setTimeout(() => setIndex((safeIndex + 1) % count), wait)
+    const timer = setTimeout(() => move((safeIndex + 1) % count, 1), wait)
     return () => clearTimeout(timer)
   }, [autoplay, safeIndex, count, currentKind, currentReady])
 
@@ -185,8 +196,14 @@ function ShowcaseCarousel({ slides: allSlides, lang }: { slides: ShowcaseSlide[]
               aria-roledescription="slide"
               aria-label={L.slide(i + 1, count)}
               aria-hidden={!active}
-              className={`absolute inset-0 transition-opacity duration-500 ${
-                active ? 'opacity-100' : 'pointer-events-none opacity-0'
+              // Deslizamiento suave + fundido: la activa se queda en su sitio; la que sale se va hacia un lado y las
+              // demás esperan en el lado por el que entrarán. Solo opacidad y desplazamiento (nada de tamaños).
+              className={`absolute inset-0 transition-[opacity,translate] duration-700 ease-out ${
+                active
+                  ? 'translate-x-0 opacity-100'
+                  : `pointer-events-none opacity-0 ${
+                      (i === motion.from ? -motion.dir : motion.dir) > 0 ? 'translate-x-8' : '-translate-x-8'
+                    }`
               }`}
             >
               {slide.kind === 'image' ? (
@@ -206,7 +223,13 @@ function ShowcaseCarousel({ slides: allSlides, lang }: { slides: ShowcaseSlide[]
                     draggable={false}
                     onLoad={() => markLoaded(slide.id)}
                     onError={() => markFailed(slide.id)}
-                    className="h-full w-full object-cover"
+                    // Zoom lento (Ken Burns) en la foto que se ve; solo corre mientras el carrusel está en pantalla.
+                    className={`h-full w-full object-cover ${reduced ? '' : active ? 'kb-on' : 'kb-hold'}`}
+                    style={
+                      reduced
+                        ? undefined
+                        : ({ '--kb-dur': `${(SLIDE_MS + 1400) / 1000}s`, animationPlayState: visible ? 'running' : 'paused' } as React.CSSProperties)
+                    }
                   />
                 )
               ) : active && seen ? (
@@ -222,7 +245,7 @@ function ShowcaseCarousel({ slides: allSlides, lang }: { slides: ShowcaseSlide[]
                   controls={reduced}
                   onEnded={() => {
                     if (count < 2 || reduced) return
-                    setIndex((safeIndex + 1) % count)
+                    move((safeIndex + 1) % count, 1)
                   }}
                   onError={() => markFailed(slide.id)}
                   className="h-full w-full object-cover"

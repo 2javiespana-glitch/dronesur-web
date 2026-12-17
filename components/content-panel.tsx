@@ -454,9 +454,18 @@ function PilotBlock({
   const [name, setName] = useState(initial.name)
   const [textEs, setTextEs] = useState(initial.text.es)
   const [textEn, setTextEn] = useState(initial.text.en)
+  // Horas de vuelo: se escribe como texto para poder borrar el campo; se guarda como número.
+  const [hours, setHours] = useState(initial.hours > 0 ? String(initial.hours) : '')
+  const [showHours, setShowHours] = useState(initial.showHours)
 
   const auto = useAutoSave({
-    value: { name, image, text: { es: textEs, en: textEn } },
+    value: {
+      name,
+      image,
+      text: { es: textEs, en: textEn },
+      hours: Math.max(0, Math.round(Number(hours) || 0)),
+      showHours,
+    },
     enabled: autosave,
     save: async (data, { keepalive }) => {
       const result = await saveSection(password, 'pilot', data, keepalive)
@@ -493,6 +502,40 @@ function PilotBlock({
           <label className="mb-1.5 block text-sm font-medium">Texto (inglés, opcional)</label>
           <textarea rows={8} value={textEn} onChange={(e) => setTextEn(e.target.value)} maxLength={2000} className={inputClass} />
         </div>
+      </div>
+
+      <div className="grid gap-4 md:grid-cols-2">
+        <div>
+          <label className="mb-1.5 block text-sm font-medium" htmlFor="pilot-hours">
+            Horas de vuelo
+          </label>
+          <input
+            id="pilot-hours"
+            type="number"
+            inputMode="numeric"
+            min={0}
+            max={99999}
+            value={hours}
+            onChange={(e) => setHours(e.target.value)}
+            placeholder="Ej. 250"
+            className={inputClass}
+          />
+          <p className="mt-1.5 text-xs text-muted-foreground">
+            Escribe solo las horas que de verdad tengas. Con el campo vacío o en 0, el contador no se muestra.
+          </p>
+        </div>
+        <label className="flex cursor-pointer items-start gap-3 self-start rounded-lg border border-border p-3 md:mt-7">
+          <input
+            type="checkbox"
+            checked={showHours}
+            onChange={(e) => setShowHours(e.target.checked)}
+            className="mt-0.5 h-4 w-4 accent-[var(--gold)]"
+          />
+          <span className="text-sm">
+            Mostrar el contador de horas de vuelo
+            <span className="block text-xs text-muted-foreground">Desmárcalo para ocultarlo sin borrar la cifra.</span>
+          </span>
+        </label>
       </div>
 
       <div className="flex flex-wrap items-center gap-3">

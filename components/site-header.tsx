@@ -1,11 +1,12 @@
 'use client'
 
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import Image from 'next/image'
 import Link from 'next/link'
 import { usePathname, useRouter } from 'next/navigation'
 import { Menu, Moon, Sun, X } from 'lucide-react'
 import { useSite } from '@/components/site-provider'
+import { useA11y } from '@/components/accessibility-provider'
 import { InstagramIcon } from '@/components/icons'
 import { SITE, type Lang } from '@/lib/content'
 import { alternatePath } from '@/lib/i18n-routes'
@@ -67,6 +68,9 @@ export function SiteHeader({ sections }: { sections?: VisibilitySettings } = {})
   const [scrolled, setScrolled] = useState(false)
   const [mobileOpen, setMobileOpen] = useState(false)
   const [settings, setSettings] = useState<VisibilitySettings>(sections ?? {})
+  const { reduceMotion } = useA11y()
+  const progressRef = useRef<HTMLDivElement>(null)
+  const [activeId, setActiveId] = useState('') // sección que se está viendo (la del enlace del menú que se ilumina)
 
   useEffect(() => {
     const onScroll = () => setScrolled(window.scrollY > 24)
@@ -99,6 +103,42 @@ export function SiteHeader({ sections }: { sections?: VisibilitySettings } = {})
     (l) => (l.section !== 'promo' || (settings.promo === true && !promoGone)) && (!l.section || settings[l.section] !== false),
   )
 
+  // Barra dorada de progreso y enlace de la sección actual. Un solo listener de scroll, limitado a un cálculo por
+  // fotograma; la barra se mueve escribiendo directamente su transform (sin repintar React en cada píxel).
+  const idsKey = visibleLinks.map((l) => l.href.split('#')[1] ?? '').join(',')
+  useEffect(() => {
+    let frame = 0
+    const update = () => {
+      frame = 0
+      const max = document.documentElement.scrollHeight - window.innerHeight
+      const progress = max > 0 ? Math.min(1, Math.max(0, window.scrollY / max)) : 0
+      if (progressRef.current) progressRef.current.style.transform = `scaleX(${progress})`
+
+      // La sección actual es la última cuyo comienzo ya ha pasado el 30 % de la altura de la pantalla.
+      // Si se llega al final de la página, cuenta la última.
+      const line = window.innerHeight * 0.3
+      const atBottom = max > 0 && window.scrollY >= max - 4
+      let current = ''
+      for (const id of idsKey.split(',')) {
+        const el = id ? document.getElementById(id) : null
+        if (!el) continue
+        if (atBottom || el.getBoundingClientRect().top <= line) current = id
+      }
+      setActiveId(current)
+    }
+    const onScroll = () => {
+      if (!frame) frame = requestAnimationFrame(update)
+    }
+    update()
+    window.addEventListener('scroll', onScroll, { passive: true })
+    window.addEventListener('resize', onScroll)
+    return () => {
+      if (frame) cancelAnimationFrame(frame)
+      window.removeEventListener('scroll', onScroll)
+      window.removeEventListener('resize', onScroll)
+    }
+  }, [idsKey, pathname])
+
   // Sin scroll, la cabecera tiene un fondo oscuro FIJO (en modo claro y oscuro), así que el texto
   // debe ser claro. Con scroll, el fondo sigue al tema y el texto usa los colores del tema.
   const onDark = !scrolled
@@ -116,6 +156,15 @@ export function SiteHeader({ sections }: { sections?: VisibilitySettings } = {})
           : 'border-b border-white/10 bg-[#0b0e14]/90 backdrop-blur-md'
       }`}
     >
+      {!reduceMotion && (
+        <div aria-hidden="true" className="pointer-events-none absolute inset-x-0 top-0 z-10 h-[3px]">
+          <div
+            ref={progressRef}
+            className="h-full origin-left bg-gradient-to-r from-[var(--gold)] to-[var(--gold-soft)]"
+            style={{ transform: 'scaleX(0)' }}
+          />
+        </div>
+      )}
       <div className="mx-auto flex h-16 max-w-7xl items-center justify-between gap-2 px-3 sm:gap-4 sm:px-6 lg:px-8">
         <Link href={localePath('/#top')} className="flex items-center gap-2.5" aria-label={lang === 'es' ? 'Dronesur inicio' : 'Dronesur home'}>
           <Image
@@ -132,15 +181,21 @@ export function SiteHeader({ sections }: { sections?: VisibilitySettings } = {})
         </Link>
 
         <nav className="hidden items-center gap-1 xl:flex">
-          {visibleLinks.map((l) => (
-            <Link
-              key={l.key}
-              href={localePath(l.href)}
-              className={`whitespace-nowrap rounded-md px-2.5 py-2 text-sm font-medium transition hover:text-gold ${textSoft}`}
-            >
-              {t(l.key)}
-            </Link>
-          ))}
+          {visibleLinks.map((l) => {
+            const active = l.href.split('#')[1] === activeId
+            return (
+              <Link
+                key={l.key}
+                href={localePath(l.href)}
+                aria-current={active ? 'location' : undefined}
+                className={`relative whitespace-nowrap rounded-md px-2.5 py-2 text-sm font-medium transition hover:text-gold after:absolute after:inset-x-2.5 after:bottom-0.5 after:h-0.5 after:origin-left after:scale-x-0 after:rounded-full after:bg-[var(--gold)] after:transition-transform after:duration-300 ${
+                  active ? 'text-gold after:scale-x-100' : textSoft
+                }`}
+              >
+                {t(l.key)}
+              </Link>
+            )
+          })}
         </nav>
 
         <div className="flex items-center gap-1.5">
@@ -205,16 +260,22 @@ export function SiteHeader({ sections }: { sections?: VisibilitySettings } = {})
       {mobileOpen && (
         <nav className="max-h-[calc(100svh-4rem)] overflow-y-auto overscroll-contain border-t border-border bg-background/95 backdrop-blur-xl xl:hidden">
           <div className="flex flex-col px-4 py-3">
-            {visibleLinks.map((l) => (
-              <Link
-                key={l.key}
-                href={localePath(l.href)}
-                onClick={() => setMobileOpen(false)}
-                className="rounded-md px-3 py-3 text-sm font-medium text-foreground/80 transition hover:bg-muted hover:text-gold"
-              >
-                {t(l.key)}
-              </Link>
-            ))}
+            {visibleLinks.map((l) => {
+              const active = l.href.split('#')[1] === activeId
+              return (
+                <Link
+                  key={l.key}
+                  href={localePath(l.href)}
+                  onClick={() => setMobileOpen(false)}
+                  aria-current={active ? 'location' : undefined}
+                  className={`rounded-md px-3 py-3 text-sm font-medium transition hover:bg-muted hover:text-gold ${
+                    active ? 'bg-muted/60 text-gold' : 'text-foreground/80'
+                  }`}
+                >
+                  {t(l.key)}
+                </Link>
+              )
+            })}
           </div>
         </nav>
       )}

@@ -1,11 +1,12 @@
 'use client'
 
 import Image from 'next/image'
-import { ShieldCheck, Award, MapPin, User } from 'lucide-react'
+import { ShieldCheck, Award, MapPin, Plane, User } from 'lucide-react'
 import { LEGAL } from '@/lib/legal'
 import { SITE } from '@/lib/content'
 import { useSite } from '@/components/site-provider'
 import { type SiteContent, localizedOr, optimizeImage } from '@/lib/site-content'
+import { CountUp, Reveal } from '@/components/reveal'
 
 // Estas líneas SOLO aparecen si el dato está de verdad rellenado en lib/legal.ts.
 // Así la web nunca afirma algo (como tener seguro) que todavía no tienes.
@@ -29,7 +30,7 @@ export function PilotSection({ content }: { content: SiteContent['pilot'] }) {
 
   return (
     <section id="piloto" className="mx-auto max-w-6xl px-4 py-16 sm:px-6 lg:px-8">
-      <div className="mx-auto mb-12 max-w-2xl text-center">
+      <Reveal className="mx-auto mb-12 max-w-2xl text-center">
         <h2 className="text-3xl font-extrabold sm:text-4xl">
           {es ? 'Sobre el piloto' : 'About the pilot'}
         </h2>
@@ -37,11 +38,11 @@ export function PilotSection({ content }: { content: SiteContent['pilot'] }) {
           {es ? 'La persona detrás de cada vuelo.' : 'The person behind every flight.'}
         </p>
         <div className="mx-auto mt-5 h-1 w-16 rounded-full bg-[var(--gold)]" />
-      </div>
+      </Reveal>
 
       <div className="grid items-center gap-10 lg:grid-cols-2">
         {/* Foto, centrada dentro de su columna */}
-        <div className="flex justify-center">
+        <Reveal className="flex justify-center">
           <div className="relative h-64 w-64 overflow-hidden rounded-full border-4 border-[var(--gold)]/60 shadow-xl sm:h-80 sm:w-80">
             {content.image ? (
               <Image
@@ -58,10 +59,10 @@ export function PilotSection({ content }: { content: SiteContent['pilot'] }) {
               </div>
             )}
           </div>
-        </div>
+        </Reveal>
 
         {/* Texto */}
-        <div>
+        <Reveal delay={120}>
           {content.name && <h3 className="text-2xl font-bold">{content.name}</h3>}
           <p className={`${content.name ? 'mt-4 ' : ''}whitespace-pre-line leading-relaxed text-muted-foreground`}>
             {text}
@@ -93,7 +94,24 @@ export function PilotSection({ content }: { content: SiteContent['pilot'] }) {
               {placesText}
             </li>
           </ul>
-        </div>
+
+          {/* Contador de horas de vuelo: se puede ocultar desde el admin y solo sale si hay una cifra escrita. */}
+          {content.showHours && content.hours > 0 && (
+            <div className="mt-6 inline-flex items-center gap-4 rounded-2xl border border-[var(--gold)]/30 bg-[var(--gold)]/10 px-5 py-4">
+              <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-[var(--gold)] text-[var(--gold-foreground)]">
+                <Plane className="h-5 w-5" aria-hidden="true" />
+              </span>
+              <div>
+                <p className="text-3xl font-extrabold leading-none text-gold">
+                  <CountUp value={content.hours} />
+                </p>
+                <p className="mt-1 text-xs font-medium text-muted-foreground">
+                  {es ? 'Horas de vuelo' : 'Flight hours'}
+                </p>
+              </div>
+            </div>
+          )}
+        </Reveal>
       </div>
     </section>
   )

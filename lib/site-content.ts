@@ -14,7 +14,8 @@ export type SiteContent = {
   hero: { title: Localized }
   music: { url: string }
   about: { image: string; p1: Localized; p2: Localized }
-  pilot: { name: string; image: string; text: Localized }
+  // `hours` = horas de vuelo (0 = sin dato). `showHours` = casilla del admin para mostrar u ocultar el contador.
+  pilot: { name: string; image: string; text: Localized; hours: number; showHours: boolean }
   // Banda dorada de garantía. Título y texto vacíos = se usan los de siempre. `note` = condiciones en letra
   // pequeña: solo se muestran si las escribes.
   guarantee: { title: Localized; text: Localized; note: Localized }
@@ -26,7 +27,7 @@ export const EMPTY_CONTENT: SiteContent = {
   hero: { title: { es: '', en: '' } },
   music: { url: '' },
   about: { image: '', p1: { es: '', en: '' }, p2: { es: '', en: '' } },
-  pilot: { name: '', image: '', text: { es: '', en: '' } },
+  pilot: { name: '', image: '', text: { es: '', en: '' }, hours: 0, showHours: true },
   guarantee: { title: { es: '', en: '' }, text: { es: '', en: '' }, note: { es: '', en: '' } },
   cities: {},
 }
@@ -39,6 +40,12 @@ function str(value: unknown, max: number): string {
 function url(value: unknown): string {
   const s = str(value, 600)
   return s.startsWith('https://') ? s : ''
+}
+
+// Número entero entre 0 y `max` (si llega algo que no es un número, 0).
+function count(value: unknown, max: number): number {
+  const n = typeof value === 'number' ? value : typeof value === 'string' ? Number(value.trim()) : NaN
+  return Number.isFinite(n) ? Math.min(max, Math.max(0, Math.round(n))) : 0
 }
 
 function loc(value: unknown, max: number): Localized {
@@ -67,7 +74,13 @@ export function normalizeContent(raw: unknown): SiteContent {
     hero: { title: loc(hero.title, 120) },
     music: { url: url(music.url) },
     about: { image: url(about.image), p1: loc(about.p1, 1200), p2: loc(about.p2, 1200) },
-    pilot: { name: str(pilot.name, 80), image: url(pilot.image), text: loc(pilot.text, 2000) },
+    pilot: {
+      name: str(pilot.name, 80),
+      image: url(pilot.image),
+      text: loc(pilot.text, 2000),
+      hours: count(pilot.hours, 99999),
+      showHours: pilot.showHours !== false, // si nunca se ha tocado, está activado (solo se ve si hay horas escritas)
+    },
     guarantee: { title: loc(guarantee.title, 80), text: loc(guarantee.text, 200), note: loc(guarantee.note, 500) },
     cities,
   }

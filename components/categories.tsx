@@ -8,6 +8,7 @@ import { useLocalePath } from '@/components/use-locale-path'
 import { useQuote } from '@/components/quote-modal'
 import type { Category } from '@/lib/content'
 import { optimizeImage } from '@/lib/site-content'
+import { Reveal } from '@/components/reveal'
 
 // Las categorías (ya sin las ocultas) y sus portadas llegan desde el servidor (lib/home-data.ts).
 export function Categories({
@@ -24,20 +25,24 @@ export function Categories({
 
   return (
     <section id="servicios" className="mx-auto max-w-7xl px-4 py-16 sm:px-6 lg:px-8">
-      <div className="mx-auto mb-12 max-w-2xl text-center">
+      <Reveal className="mx-auto mb-12 max-w-2xl text-center">
         <h2 className="text-3xl font-extrabold sm:text-4xl">{t('cat.title')}</h2>
         <p className="mt-3 text-muted-foreground">{t('cat.subtitle')}</p>
         <div className="mx-auto mt-5 h-1 w-16 rounded-full bg-[var(--gold)]" />
-      </div>
+      </Reveal>
 
       <div className="grid grid-cols-1 gap-8 sm:grid-cols-2 lg:grid-cols-3">
-        {categories.map((cat) => {
+        {categories.map((cat, i) => {
           // Precio de la tarjeta: si lo dejas en blanco en el admin, no se muestra la insignia amarilla.
           const price = tl(cat.price).trim()
           return (
-          <article
+          // Las tarjetas entran una detrás de otra (retraso según su columna) y reaccionan al tocarlas:
+          // con ratón se elevan y el borde dorado se ilumina; en móvil se hunden un poco al pulsar.
+          <Reveal
+            as="article"
             key={cat.slug}
-            className="group flex flex-col overflow-hidden rounded-2xl border border-border bg-card transition-all duration-300 hover:-translate-y-1 hover:border-[var(--gold)]/50 hover:shadow-lg"
+            delay={(i % 3) * 90}
+            className="group flex flex-col overflow-hidden rounded-2xl border border-border bg-card transition-all duration-300 hover:-translate-y-1.5 hover:border-[var(--gold)] hover:shadow-[0_18px_40px_-18px_rgba(212,175,55,0.55)] hover:ring-1 hover:ring-[var(--gold)]/40 active:scale-[0.98]"
           >
             <Link
               href={localePath(`/servicios/${cat.slug}`)}
@@ -80,12 +85,16 @@ export function Categories({
                 </button>
               </div>
             </div>
-          </article>
+          </Reveal>
           )
         })}
 
         {/* Tarjeta final: «¿No encuentras tu caso?». No es una categoría con página propia: abre el presupuesto. */}
-        <article className="relative flex min-h-[18rem] flex-col justify-center overflow-hidden rounded-2xl border border-[var(--gold)]/40 bg-gradient-to-br from-[var(--gold)]/15 via-card to-card p-7 shadow-lg transition-all duration-300 hover:-translate-y-1 hover:border-[var(--gold)] sm:p-8">
+        <Reveal
+          as="article"
+          delay={(categories.length % 3) * 90}
+          className="relative flex min-h-[18rem] flex-col justify-center overflow-hidden rounded-2xl border border-[var(--gold)]/40 bg-gradient-to-br from-[var(--gold)]/15 via-card to-card p-7 shadow-lg transition-all duration-300 hover:-translate-y-1.5 hover:border-[var(--gold)] hover:shadow-[0_18px_40px_-18px_rgba(212,175,55,0.55)] hover:ring-1 hover:ring-[var(--gold)]/40 active:scale-[0.98] sm:p-8"
+        >
           <div className="pointer-events-none absolute -right-12 -top-12 h-44 w-44 rounded-full bg-[var(--gold)]/20 blur-3xl" />
           <div className="relative flex flex-col items-start">
             <span className="inline-flex items-center gap-2 rounded-full bg-[var(--gold)] px-3 py-1 text-xs font-bold uppercase tracking-wider text-[var(--gold-foreground)]">
@@ -106,7 +115,7 @@ export function Categories({
               <ArrowRight className="h-4 w-4" aria-hidden="true" />
             </button>
           </div>
-        </article>
+        </Reveal>
       </div>
     </section>
   )

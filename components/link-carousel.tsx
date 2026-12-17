@@ -90,7 +90,7 @@ export function LinkCarousel({ media }: { media: LinkMedia[] }) {
         {media.map((item, i) => (
           <div
             key={item.url}
-            className="aspect-[4/3] min-w-full snap-center bg-black sm:aspect-[16/10]"
+            className="aspect-[4/3] min-w-full snap-center overflow-hidden bg-black sm:aspect-[16/10]"
             aria-roledescription="slide"
             aria-label={`${i + 1} / ${count}`}
           >
@@ -116,7 +116,9 @@ export function LinkCarousel({ media }: { media: LinkMedia[] }) {
                 alt=""
                 loading={i === 0 ? 'eager' : 'lazy'}
                 draggable={false}
-                className="h-full w-full object-cover"
+                // Zoom lento (Ken Burns) en la foto que se está viendo.
+                className={`h-full w-full object-cover ${i === active && !reduceMotion ? 'kb-on' : ''}`}
+                style={{ '--kb-dur': `${IMAGE_SECONDS + 1}s` } as React.CSSProperties}
               />
             )}
           </div>
