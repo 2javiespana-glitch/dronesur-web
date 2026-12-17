@@ -37,12 +37,12 @@ export function Categories({
           const price = tl(cat.price).trim()
           return (
           // Las tarjetas entran una detrás de otra (retraso según su columna) y reaccionan al tocarlas:
-          // con ratón se elevan y el borde dorado se ilumina; en móvil se hunden un poco al pulsar.
+          // con ratón «saltan» hacia arriba (con una sombra neutra, sin borde dorado); en móvil se hunden un poco al pulsar.
           <Reveal
             as="article"
             key={cat.slug}
             delay={(i % 3) * 90}
-            className="group flex flex-col overflow-hidden rounded-2xl border border-border bg-card transition-all duration-300 hover:-translate-y-1.5 hover:border-[var(--gold)] hover:shadow-[0_18px_40px_-18px_rgba(212,175,55,0.55)] hover:ring-1 hover:ring-[var(--gold)]/40 active:scale-[0.98]"
+            className="group flex flex-col overflow-hidden rounded-2xl border border-border bg-card transition-all duration-300 hover:-translate-y-3 hover:shadow-[0_28px_40px_-18px_rgba(0,0,0,0.65)] active:scale-[0.98]"
           >
             <Link
               href={localePath(`/servicios/${cat.slug}`)}
@@ -93,7 +93,7 @@ export function Categories({
         <Reveal
           as="article"
           delay={(categories.length % 3) * 90}
-          className="relative flex min-h-[18rem] flex-col justify-center overflow-hidden rounded-2xl border border-[var(--gold)]/40 bg-gradient-to-br from-[var(--gold)]/15 via-card to-card p-7 shadow-lg transition-all duration-300 hover:-translate-y-1.5 hover:border-[var(--gold)] hover:shadow-[0_18px_40px_-18px_rgba(212,175,55,0.55)] hover:ring-1 hover:ring-[var(--gold)]/40 active:scale-[0.98] sm:p-8"
+          className="relative flex min-h-[18rem] flex-col justify-center overflow-hidden rounded-2xl border border-[var(--gold)]/40 bg-gradient-to-br from-[var(--gold)]/15 via-card to-card p-7 shadow-lg transition-all duration-300 hover:-translate-y-3 hover:shadow-[0_28px_40px_-18px_rgba(0,0,0,0.65)] active:scale-[0.98] sm:p-8"
         >
           <div className="pointer-events-none absolute -right-12 -top-12 h-44 w-44 rounded-full bg-[var(--gold)]/20 blur-3xl" />
           <div className="relative flex flex-col items-start">
