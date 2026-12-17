@@ -8,30 +8,50 @@ import { useA11y } from '@/components/accessibility-provider'
 //  · Los bloques que ya se ven al cargar la página NO se animan (se ven al instante).
 //  · Los que están más abajo empiezan ocultos y aparecen cuando el visitante llega a ellos:
 //    así no se pinta ni se anima nada que todavía no se ve.
+//  · La animación se REPITE: cuando un bloque sale del todo de la pantalla vuelve a quedar oculto,
+//    y al volver a entrar (bajando o subiendo) aparece otra vez.
 //  · Con «reducir movimiento» (sistema o panel de accesibilidad) todo se ve directamente, sin animar.
 //  · Sin JavaScript (o si algo falla) el contenido se ve igual: lo oculto solo se pone ya en el navegador.
 
 export type RevealPhase = 'idle' | 'hidden' | 'shown'
 
-// UN solo IntersectionObserver para todos los bloques de la página (antes había uno por bloque), y sin
+// Un IntersectionObserver compartido para todos los bloques de la página (antes había uno por bloque), y sin
 // leer medidas del layout: el propio observador dice, en su primera respuesta, si el bloque ya estaba a la vista.
-let sharedObserver: IntersectionObserver | null = null
-const listeners = new WeakMap<Element, (entry: IntersectionObserverEntry) => void>()
+//  · `enterObserver` avisa cuando el bloque entra (con un margen del 8 % abajo, para que no aparezca pegado al borde).
+//  · `leaveObserver` avisa cuando el bloque sale POR COMPLETO de la pantalla: solo entonces se vuelve a ocultar,
+//    así nunca se ve cómo desaparece un bloque que todavía se está viendo.
+let enterObserver: IntersectionObserver | null = null
+let leaveObserver: IntersectionObserver | null = null
+const enterListeners = new WeakMap<Element, (entry: IntersectionObserverEntry) => void>()
+const leaveListeners = new WeakMap<Element, (entry: IntersectionObserverEntry) => void>()
 
-function watch(el: Element, onEntry: (entry: IntersectionObserverEntry) => void): () => void {
-  if (!sharedObserver) {
-    sharedObserver = new IntersectionObserver(
+function watch(
+  el: Element,
+  onEnter: (entry: IntersectionObserverEntry) => void,
+  onLeave: (entry: IntersectionObserverEntry) => void,
+): () => void {
+  if (!enterObserver) {
+    enterObserver = new IntersectionObserver(
       (entries) => {
-        for (const entry of entries) listeners.get(entry.target)?.(entry)
+        for (const entry of entries) enterListeners.get(entry.target)?.(entry)
       },
       { rootMargin: '0px 0px -8% 0px' },
     )
   }
-  listeners.set(el, onEntry)
-  sharedObserver.observe(el)
+  if (!leaveObserver) {
+    leaveObserver = new IntersectionObserver((entries) => {
+      for (const entry of entries) leaveListeners.get(entry.target)?.(entry)
+    })
+  }
+  enterListeners.set(el, onEnter)
+  leaveListeners.set(el, onLeave)
+  enterObserver.observe(el)
+  leaveObserver.observe(el)
   return () => {
-    listeners.delete(el)
-    sharedObserver?.unobserve(el)
+    enterListeners.delete(el)
+    leaveListeners.delete(el)
+    enterObserver?.unobserve(el)
+    leaveObserver?.unobserve(el)
   }
 }
 
@@ -48,21 +68,32 @@ export function useReveal<T extends HTMLElement = HTMLElement>() {
       return
     }
     let first = true
-    const stop = watch(el, (entry) => {
-      const wasFirst = first
-      first = false
-      if (entry.isIntersecting) {
-        // Si ya estaba a la vista al cargar: se deja verlo sin animar. Si no, ahora sí entra.
-        setPhase(wasFirst ? 'idle' : 'shown')
-        stop()
-      } else if (wasFirst) {
-        // Por encima de la pantalla (página recargada a mitad) = visible; por debajo = oculto hasta llegar.
-        if (entry.boundingClientRect.top < 0) {
-          setPhase('idle')
-          stop()
-        } else setPhase('hidden')
-      }
-    })
+    let seen = false // ¿ha estado ya a la vista alguna vez? (para no ocultar lo que empieza fuera de pantalla)
+    const stop = watch(
+      el,
+      (entry) => {
+        const wasFirst = first
+        first = false
+        if (entry.isIntersecting) {
+          seen = true
+          // Si ya estaba a la vista al cargar: se deja verlo sin animar.
+          // Si estaba oculto (por abajo, o porque salió antes de pantalla): ahora sí entra, con la animación.
+          // Si ya se está viendo (idle / shown), no se toca: así no se repite la animación sobre algo visible.
+          setPhase((p) => (wasFirst ? 'idle' : p === 'hidden' ? 'shown' : p))
+        } else if (wasFirst) {
+          // Por encima de la pantalla (página recargada a mitad) = visible; por debajo = oculto hasta llegar.
+          setPhase(entry.boundingClientRect.top < 0 ? 'idle' : 'hidden')
+        }
+      },
+      (entry) => {
+        // Ha salido del todo de la pantalla: se vuelve a ocultar para que aparezca otra vez al volver a verlo.
+        if (entry.isIntersecting) {
+          seen = true
+        } else if (seen) {
+          setPhase('hidden')
+        }
+      },
+    )
     return stop
   }, [reduceMotion])
 
