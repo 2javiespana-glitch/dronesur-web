@@ -148,12 +148,12 @@ export const CATEGORIES: Category[] = [
       en: 'Photogrammetry & 3D Modeling',
     },
     short: {
-      es: 'Modelado 3D, mediciones precisas y conteo de unidades. Entrega en 48h',
-      en: '3D modeling, precise measurements and unit counting. Delivered in 48h',
+      es: 'Modelado 3D, mediciones precisas y conteo de unidades. Entrega en 72h',
+      en: '3D modeling, precise measurements and unit counting. Delivered in 72h',
     },
     description: {
-      es: 'Generamos modelos 3D, ortomosaicos y mediciones precisas del terreno y estructuras. Ideal para topografía, agricultura, inventario y conteo de unidades. Entregamos los proyectos en un máximo de 48 horas',
-      en: 'We generate 3D models, orthomosaics and precise measurements of terrain and structures. Ideal for surveying, agriculture, inventory and unit counting. Projects delivered within 48 hours',
+      es: 'Generamos modelos 3D, ortomosaicos y mediciones precisas del terreno y estructuras. Ideal para topografía, agricultura, inventario y conteo de unidades. Entregamos los proyectos en un máximo de 72 horas',
+      en: 'We generate 3D models, orthomosaics and precise measurements of terrain and structures. Ideal for surveying, agriculture, inventory and unit counting. Projects delivered within 72 hours',
     },
   },
   {
@@ -282,12 +282,12 @@ export const T: Dict = {
     en: 'Full processing of licenses, permits and coordination to fly in Spain (AESA/EASA regulations)',
   },
   'cover.inc4': {
-    es: 'Entrega inmediata del material bruto en USB (incluido) y/o enlace digital sin pérdida de calidad (SwissTransfer / Telegram / Airdrop)',
-    en: 'Immediate delivery of raw footage on USB (included) and/or lossless digital link (SwissTransfer / Telegram / Airdrop)',
+    es: 'Entrega inmediata del material bruto en USB directo a su dispositivo',
+    en: 'Immediate delivery of raw footage on USB, straight to your device',
   },
   'cover.inc5': {
-    es: 'Entrega de proyectos 3D / fotogrametría en un máximo de 48 horas',
-    en: '3D / photogrammetry projects delivered within 48 hours',
+    es: 'Entrega de proyectos 3D / fotogrametría en un máximo de 72 horas',
+    en: '3D / photogrammetry projects delivered within 72 hours',
   },
 
   'guarantee.title': { es: 'Garantía de precio', en: 'Price guarantee' },

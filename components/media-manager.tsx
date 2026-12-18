@@ -710,8 +710,8 @@ function CategoryForm({
                 onChange={(e) => set('includes', col.lang, e.target.value)}
                 placeholder={
                   col.lang === 'es'
-                    ? 'Ej.:\nVuelo con dron en 4K con piloto certificado\n30 fotos editadas en alta resolución\nVídeo de 60 segundos listo para redes\nEntrega en 48 horas'
-                    : 'E.g.:\n4K drone flight with a certified pilot\n30 edited high-resolution photos\n60-second video ready for social media\n48-hour delivery'
+                    ? 'Ej.:\nVuelo con dron en 4K con piloto certificado\n30 fotos editadas en alta resolución\nVídeo de 60 segundos listo para redes\nEntrega en 72 horas'
+                    : 'E.g.:\n4K drone flight with a certified pilot\n30 edited high-resolution photos\n60-second video ready for social media\n72-hour delivery'
                 }
                 className={inputClass}
               />

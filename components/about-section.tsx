@@ -26,7 +26,7 @@ export function AboutSection({ content }: { content: SiteContent['about'] }) {
   const stats = [
     { value: '6', label: t('about.stat1') },
     { value: '4K', label: t('about.stat2') },
-    { value: '48h', label: t('about.stat3') },
+    { value: '72h', label: t('about.stat3') },
   ]
 
   return (
