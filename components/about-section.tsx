@@ -6,13 +6,19 @@ import { type SiteContent, localizedOr, optimizeImage } from '@/lib/site-content
 import { CountUpText, Reveal } from '@/components/reveal'
 import { useHasTransparency } from '@/components/use-has-transparency'
 
+// Logo animado (el dron sube y baja y mueve las aspas). Está en /public.
+const ANIMATED_LOGO = '/logo-dronesur-animado.svg'
+
 // Los textos y la foto se pueden cambiar desde el admin ("Sobre Dronesur").
-// Si no has puesto nada, se usan los textos de siempre.
+// Si no has puesto nada, se usan los textos de siempre y se enseña el logo animado.
 export function AboutSection({ content }: { content: SiteContent['about'] }) {
   const { t, lang } = useSite()
 
-  // Si la imagen es un PNG/WebP sin fondo, se enseña tal cual (sin cuadro, sin borde y sin recortar).
-  const noBackground = useHasTransparency(content.image) === true
+  // Foto subida desde el admin; si no hay ninguna, el logo animado.
+  const imageSrc = content.image || ANIMATED_LOGO
+
+  // Si la imagen es un PNG/WebP/SVG sin fondo, se enseña tal cual (sin cuadro, sin borde y sin recortar).
+  const noBackground = useHasTransparency(imageSrc) === true
 
   const p1 = localizedOr(content.p1, lang) || t('about.p1')
   const p2 = localizedOr(content.p2, lang) || t('about.p2')
@@ -38,23 +44,14 @@ export function AboutSection({ content }: { content: SiteContent['about'] }) {
             noBackground ? '' : 'overflow-hidden rounded-3xl border border-border'
           }`}
         >
-          {content.image ? (
-            <Image
-              src={optimizeImage(content.image, 1200)}
-              alt="Dronesur — vuelo sobre el sur de España"
-              fill
-              unoptimized
-              sizes="(max-width: 1024px) 100vw, 50vw"
-              className={noBackground ? 'object-contain' : 'object-cover'}
-            />
-          ) : (
-            // Mientras no subas una foto, se ve esto en vez de una imagen rota.
-            <div className="flex h-full w-full items-center justify-center bg-gradient-to-br from-[#0b0e14] to-[#1a1f2b]">
-              <span className="text-2xl font-extrabold tracking-wide text-white/60 sm:text-3xl">
-                Drone<span className="text-gold">sur</span>
-              </span>
-            </div>
-          )}
+          <Image
+            src={optimizeImage(imageSrc, 1200)}
+            alt="Dronesur — vuelo sobre el sur de España"
+            fill
+            unoptimized
+            sizes="(max-width: 1024px) 100vw, 50vw"
+            className={noBackground ? 'object-contain' : 'object-cover'}
+          />
         </Reveal>
 
         {/* 3) Textos y cifras */}

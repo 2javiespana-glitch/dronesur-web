@@ -25,6 +25,7 @@ const nextConfig = {
       { source: '/:path*', headers: securityHeaders },
       { source: '/logo-dronesur.png', headers: staticCache },
       { source: '/logo-dronesur-large.png', headers: staticCache },
+      { source: '/logo-dronesur-animado.svg', headers: staticCache },
       { source: '/placeholder.svg', headers: staticCache },
     ]
   },
