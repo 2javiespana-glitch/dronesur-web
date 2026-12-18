@@ -7,8 +7,8 @@ import { SITE } from '@/lib/content'
 import { MAP_H, MAP_PROVINCES, MAP_W } from '@/lib/coverage-map-data'
 import './coverage-map.css'
 
-// Orden en el que saltan las provincias cubiertas: de oeste a este, como una ola.
-const WAVE = ['cadiz', 'malaga', 'jaen', 'granada', 'almeria', 'murcia']
+// Orden en el que saltan las provincias cubiertas, como una ola: Cádiz, Málaga, Granada, Jaén, Almería y Murcia.
+const WAVE = ['cadiz', 'malaga', 'granada', 'jaen', 'almeria', 'murcia']
 
 // «Almería» → «almeria»: así da igual cómo estén escritas en el admin (tildes, mayúsculas).
 const norm = (s: string) =>
