@@ -4,11 +4,15 @@ import Image from 'next/image'
 import { useSite } from '@/components/site-provider'
 import { type SiteContent, localizedOr, optimizeImage } from '@/lib/site-content'
 import { CountUpText, Reveal } from '@/components/reveal'
+import { useHasTransparency } from '@/components/use-has-transparency'
 
 // Los textos y la foto se pueden cambiar desde el admin ("Sobre Dronesur").
 // Si no has puesto nada, se usan los textos de siempre.
 export function AboutSection({ content }: { content: SiteContent['about'] }) {
   const { t, lang } = useSite()
+
+  // Si la imagen es un PNG/WebP sin fondo, se enseña tal cual (sin cuadro, sin borde y sin recortar).
+  const noBackground = useHasTransparency(content.image) === true
 
   const p1 = localizedOr(content.p1, lang) || t('about.p1')
   const p2 = localizedOr(content.p2, lang) || t('about.p2')
@@ -29,7 +33,11 @@ export function AboutSection({ content }: { content: SiteContent['about'] }) {
         </Reveal>
 
         {/* 2) Foto: cuadrada (así entra entero un logo o una foto cuadrada) y sin degradado encima. Debajo del título en móvil; a la izquierda, ocupando todo el alto, en ordenador */}
-        <Reveal className="relative aspect-square overflow-hidden rounded-3xl border border-border lg:col-start-1 lg:row-span-2 lg:row-start-1 lg:self-center">
+        <Reveal
+          className={`relative aspect-square lg:col-start-1 lg:row-span-2 lg:row-start-1 lg:self-center ${
+            noBackground ? '' : 'overflow-hidden rounded-3xl border border-border'
+          }`}
+        >
           {content.image ? (
             <Image
               src={optimizeImage(content.image, 1200)}
@@ -37,7 +45,7 @@ export function AboutSection({ content }: { content: SiteContent['about'] }) {
               fill
               unoptimized
               sizes="(max-width: 1024px) 100vw, 50vw"
-              className="object-cover"
+              className={noBackground ? 'object-contain' : 'object-cover'}
             />
           ) : (
             // Mientras no subas una foto, se ve esto en vez de una imagen rota.
