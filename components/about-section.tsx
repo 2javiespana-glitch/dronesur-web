@@ -7,7 +7,7 @@ import { CountUpText, Reveal } from '@/components/reveal'
 import { useHasTransparency } from '@/components/use-has-transparency'
 
 // Logo animado (el dron sube y baja y mueve las aspas). Está en /public.
-const ANIMATED_LOGO = '/logo-dronesur-animado.svg'
+const ANIMATED_LOGO = '/logo-dronesur-animado.svg?v=2'
 
 // Los textos y la foto se pueden cambiar desde el admin ("Sobre Dronesur").
 // Si no has puesto nada, se usan los textos de siempre y se enseña el logo animado.
