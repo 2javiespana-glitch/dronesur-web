@@ -3,6 +3,7 @@
 import { Check, MapPin } from 'lucide-react'
 import { useSite } from '@/components/site-provider'
 import { SITE } from '@/lib/content'
+import { CoverageMap } from '@/components/coverage-map'
 import { HowItWorksCard } from '@/components/how-it-works'
 import { Reveal, delayStyle, phaseClass, useReveal } from '@/components/reveal'
 
@@ -48,6 +49,11 @@ export function CoverageServices() {
                     {prov}
                   </span>
                 ))}
+              </div>
+
+              {/* Mapa pequeño: las provincias cubiertas saltan una a una al llegar aquí y se levantan al pasar el cursor */}
+              <div className="mx-auto mt-8 max-w-[360px]">
+                <CoverageMap />
               </div>
             </Reveal>
 
