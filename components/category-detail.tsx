@@ -84,7 +84,8 @@ function useCoarsePointer(): boolean | null {
 
 // Vídeo de un álbum.
 // · Ordenador: sin franjas negras (la ventana toma la forma del vídeo), empieza solo y sin sonido.
-// · Móvil/tableta: se ve la miniatura y, al darle a reproducir, se abre la galería a pantalla completa.
+// · Móvil/tableta: se ve la miniatura y, al tocarla, se abre la galería a pantalla completa.
+// No lleva los controles del navegador: su botón de pantalla completa no enseña las demás miniaturas.
 // Se pide la copia Full HD que prepara Cloudinary; si en STALL_MS no ha empezado a llegar (Cloudinary aún la está
 // preparando y la petición se queda esperando sin dar error), o si da error, se cambia al archivo original, que
 // Cloudinary sirve al momento. Sin esto el vídeo se quedaba cargando más de un minuto.
@@ -95,6 +96,7 @@ function AlbumVideo({ url, paused, onExpand }: { url: string; paused: boolean; o
   const canFallback = transformed !== url
   const coarse = useCoarsePointer()
   const [useOriginal, setUseOriginal] = useState(false)
+  const [playing, setPlaying] = useState(false)
   const started = useRef(false)
   const autoTried = useRef(false)
   const ref = useRef<HTMLVideoElement>(null)
@@ -136,6 +138,7 @@ function AlbumVideo({ url, paused, onExpand }: { url: string; paused: boolean; o
   }, [paused])
 
   return (
+    <>
     <video
       ref={ref}
       src={useOriginal ? url : transformed}
@@ -147,19 +150,25 @@ function AlbumVideo({ url, paused, onExpand }: { url: string; paused: boolean; o
         started.current = true
       }}
       onCanPlay={autoPlay}
-      onPlay={(e) => {
-        if (!coarse) return
-        e.currentTarget.pause()
-        onExpand()
-      }}
+      onPlay={() => setPlaying(true)}
+      onPause={() => setPlaying(false)}
+      onEmptied={() => setPlaying(false)}
+      onClick={onExpand}
       onError={fallBack}
-      className="block max-h-[78vh] w-auto max-w-full"
-      controls
+      className="block max-h-[78vh] w-auto max-w-full cursor-pointer"
       muted={coarse === false}
       loop={coarse === false}
-      playsInline={coarse === false}
+      playsInline
       preload={coarse ? 'metadata' : 'auto'}
     />
+    {!playing && (
+      <span className="pointer-events-none absolute inset-0 flex items-center justify-center">
+        <span className="rounded-full bg-black/50 p-4">
+          <Play className="h-8 w-8 fill-white text-white" />
+        </span>
+      </span>
+    )}
+    </>
   )
 }
 

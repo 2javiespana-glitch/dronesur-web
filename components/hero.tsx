@@ -249,8 +249,10 @@ export function Hero({ videos, music, scrollTo = 'servicios', title }: HeroProps
 
   // Cada vídeo se ve ENTERO, con la duración que tenga (la que le hayas dejado al editarlo): el carrusel pasa al
   // siguiente cuando el vídeo actual termina. Ya no hay límite de 6 segundos. Si solo hay un vídeo, se repite en bucle.
-  // Tampoco pasa a la siguiente toma hasta que esa esté lista (como mucho espera 20 s extra): así, al cambiar,
-  // salta directamente sin enseñar el círculo de carga. Las flechas y los puntos siguen funcionando al momento.
+  // En ordenador no pasa a la siguiente toma hasta que esa esté lista (como mucho espera 20 s extra): así, al cambiar,
+  // salta directamente sin enseñar el círculo de carga. En MÓVIL pasa en el momento: allí el siguiente puede tardar
+  // mucho en bajarse (o el navegador no avisar de que está listo) y el vídeo se quedaba congelado en el final.
+  // Las flechas y los puntos siguen funcionando al momento.
   const readyNow = useRef({ ready, full })
   readyNow.current = { ready, full }
   const currentIdRef = useRef<string | undefined>(undefined)
@@ -271,7 +273,7 @@ export function Hero({ videos, music, scrollTo = 'servicios', title }: HeroProps
       }
       const upcoming = upcomingRef.current
       const upcomingReady = !!upcoming && (readyNow.current.ready[upcoming.id] || readyNow.current.full[upcoming.id])
-      if (!upcomingReady && extra < 20000) {
+      if (!lightNow && !upcomingReady && extra < 20000) {
         extra += 500
         advanceTimer.current = setTimeout(tick, 500)
         return

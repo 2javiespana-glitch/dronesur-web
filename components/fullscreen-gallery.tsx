@@ -4,7 +4,7 @@
 
 import { useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
-import { Box, ChevronLeft, ChevronRight, Globe, Play, X } from 'lucide-react'
+import { Box, ChevronLeft, ChevronRight, Globe, Pause, Play, Volume2, VolumeX, X } from 'lucide-react'
 import { PanoramaViewer } from '@/components/panorama-viewer'
 import { Model3DViewer } from '@/components/model-3d-viewer'
 import { EmbedViewer } from '@/components/embed-viewer'
@@ -18,10 +18,17 @@ export type FullscreenItem = {
   alt: string
 }
 
-// Si la copia Full HD de Cloudinary tarda o falla, se usa el archivo original (igual que en el visor pequeño).
-function Video({ url }: { url: string }) {
+const clock = (s: number) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`
+
+// Vídeo con controles propios: los del navegador tienen un botón que abre SU pantalla completa, donde no se ven
+// las miniaturas. Si la copia Full HD de Cloudinary tarda o falla, se usa el archivo original.
+function Video({ url, es }: { url: string; es: boolean }) {
   const transformed = albumVideoUrl(url)
   const [useOriginal, setUseOriginal] = useState(false)
+  const [playing, setPlaying] = useState(false)
+  const [muted, setMuted] = useState(false)
+  const [time, setTime] = useState(0)
+  const [duration, setDuration] = useState(0)
   const started = useRef(false)
   const ref = useRef<HTMLVideoElement>(null)
   const src = useOriginal ? url : transformed
@@ -32,29 +39,86 @@ function Video({ url }: { url: string }) {
     return () => clearTimeout(timer)
   }, [src, url])
 
+  const toggle = () => {
+    const v = ref.current
+    if (!v) return
+    if (v.paused) void v.play().catch(() => {})
+    else v.pause()
+  }
+
   return (
-    <video
-      ref={ref}
-      src={src}
-      poster={videoPosterUrl(url, 1280)}
-      controls
-      playsInline
-      preload="auto"
-      onLoadedMetadata={() => {
-        started.current = true
-      }}
-      onCanPlay={() => {
-        const v = ref.current
-        if (!v || !v.paused || v.currentTime > 0) return
-        // Con sonido si el navegador lo permite; si no, empieza sin sonido.
-        void v.play().catch(() => {
-          v.muted = true
-          void v.play().catch(() => {})
-        })
-      }}
-      onError={() => setUseOriginal(true)}
-      className="max-h-full max-w-full"
-    />
+    <div className="flex h-full w-full flex-col">
+      <div className="relative flex min-h-0 flex-1 items-center justify-center">
+        <video
+          ref={ref}
+          src={src}
+          poster={videoPosterUrl(url, 1280)}
+          playsInline
+          preload="auto"
+          onClick={toggle}
+          onLoadedMetadata={(e) => {
+            started.current = true
+            setDuration(e.currentTarget.duration || 0)
+          }}
+          onCanPlay={() => {
+            const v = ref.current
+            if (!v || !v.paused || v.currentTime > 0) return
+            // Con sonido si el navegador lo permite; si no, empieza sin sonido.
+            void v.play().catch(() => {
+              v.muted = true
+              void v.play().catch(() => {})
+            })
+          }}
+          onPlay={() => setPlaying(true)}
+          onPause={() => setPlaying(false)}
+          onEmptied={() => setPlaying(false)}
+          onTimeUpdate={(e) => setTime(e.currentTarget.currentTime)}
+          onVolumeChange={(e) => setMuted(e.currentTarget.muted)}
+          onError={() => setUseOriginal(true)}
+          className="max-h-full max-w-full"
+        />
+        {!playing && (
+          <span className="pointer-events-none absolute inset-0 flex items-center justify-center">
+            <span className="rounded-full bg-black/50 p-4">
+              <Play className="h-8 w-8 fill-white text-white" />
+            </span>
+          </span>
+        )}
+      </div>
+
+      {/* Tocar o arrastrar aquí no cambia de vídeo */}
+      <div className="flex shrink-0 items-center gap-3 px-4 py-2 text-white" onTouchStart={(e) => e.stopPropagation()}>
+        <button type="button" onClick={toggle} aria-label={playing ? (es ? 'Pausar' : 'Pause') : es ? 'Reproducir' : 'Play'} className="p-1">
+          {playing ? <Pause className="h-5 w-5 fill-white" /> : <Play className="h-5 w-5 fill-white" />}
+        </button>
+        <span className="text-xs tabular-nums">{clock(time)}</span>
+        <input
+          type="range"
+          min={0}
+          max={duration || 0}
+          step={0.1}
+          value={time}
+          onChange={(e) => {
+            const value = Number(e.target.value)
+            if (ref.current) ref.current.currentTime = value
+            setTime(value)
+          }}
+          aria-label={es ? 'Posición del vídeo' : 'Video position'}
+          className="h-6 min-w-0 flex-1 accent-[var(--gold)]"
+        />
+        <span className="text-xs tabular-nums">{clock(duration)}</span>
+        <button
+          type="button"
+          onClick={() => {
+            if (ref.current) ref.current.muted = !ref.current.muted
+          }}
+          aria-label={muted ? (es ? 'Activar sonido' : 'Unmute') : es ? 'Silenciar' : 'Mute'}
+          className="p-1"
+        >
+          {muted ? <VolumeX className="h-5 w-5" /> : <Volume2 className="h-5 w-5" />}
+        </button>
+      </div>
+    </div>
   )
 }
 
@@ -91,7 +155,7 @@ export function FullscreenGallery({
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape') onClose()
-      else if (e.target instanceof HTMLVideoElement) return // las flechas adelantan el vídeo
+      else if (e.target instanceof HTMLInputElement) return // las flechas mueven la barra del vídeo
       else if (e.key === 'ArrowLeft') go(-1)
       else if (e.key === 'ArrowRight') go(1)
     }
@@ -152,7 +216,7 @@ export function FullscreenGallery({
           {current.type === 'image' ? (
             <img src={photoUrl(current.url, 2000)} alt={current.alt} className="max-h-full max-w-full" />
           ) : current.type === 'video' ? (
-            <Video url={current.url} />
+            <Video url={current.url} es={es} />
           ) : current.type === 'panorama' ? (
             <PanoramaViewer url={current.url} />
           ) : current.type === 'model3d' ? (
