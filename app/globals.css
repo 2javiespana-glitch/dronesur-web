@@ -71,8 +71,8 @@
   --input: #948b74;
   --ring: #8a6a08;
   --gold: #c9a12a;
-  /* Dorado para TEXTO sobre fondo claro: más oscuro que --gold para que se lea (contraste ~5:1). */
-  --gold-text: #6e5303;
+  /* Dorado para TEXTO sobre fondo claro: el mismo tono que el logo. */
+  --gold-text: #d0ad22;
   --gold-soft: #dfbb4a;
   --gold-foreground: #1a1a1a;
   --chart-1: oklch(0.87 0 0);
@@ -207,6 +207,11 @@
 
 .animate-fade-up {
   animation: fade-up 0.7s ease-out both;
+}
+
+/* Con «alto contraste» (panel de accesibilidad) se mantiene el dorado oscuro, que se lee mejor. */
+html.a11y-contrast.light {
+  --gold-text: #6e5303;
 }
 
 .text-gold {
