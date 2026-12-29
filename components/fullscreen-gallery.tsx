@@ -4,10 +4,11 @@
 
 import { useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
-import { Box, ChevronLeft, ChevronRight, Globe, Pause, Play, Volume2, VolumeX, X } from 'lucide-react'
+import { Box, ChevronLeft, ChevronRight, Globe, Play, X } from 'lucide-react'
 import { PanoramaViewer } from '@/components/panorama-viewer'
 import { Model3DViewer } from '@/components/model-3d-viewer'
 import { EmbedViewer } from '@/components/embed-viewer'
+import { VideoControls } from '@/components/video-controls'
 import { useDialogFocus } from '@/lib/use-dialog-focus'
 import { albumVideoUrl, photoUrl, thumbUrl, videoPosterUrl, videoThumbUrl } from '@/lib/media-url'
 
@@ -18,18 +19,12 @@ export type FullscreenItem = {
   alt: string
 }
 
-const clock = (s: number) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`
-
 // Vídeo con controles propios: los del navegador tienen un botón que abre SU pantalla completa, donde no se ven
 // las miniaturas. Si la copia Full HD de Cloudinary tarda o falla, se usa el archivo original.
 function Video({ url, es, raised }: { url: string; es: boolean; raised: boolean }) {
   const transformed = albumVideoUrl(url)
   const [useOriginal, setUseOriginal] = useState(false)
   const [playing, setPlaying] = useState(false)
-  const [muted, setMuted] = useState(false)
-  const [speed, setSpeed] = useState(1)
-  const [time, setTime] = useState(0)
-  const [duration, setDuration] = useState(0)
   const started = useRef(false)
   const ref = useRef<HTMLVideoElement>(null)
   const src = useOriginal ? url : transformed
@@ -43,8 +38,11 @@ function Video({ url, es, raised }: { url: string; es: boolean; raised: boolean 
   const toggle = () => {
     const v = ref.current
     if (!v) return
-    if (v.paused) void v.play().catch(() => {})
-    else v.pause()
+    if (v.muted && !v.paused) v.muted = false // arrancó sin sonido por el navegador: el primer toque lo activa
+    else if (v.paused) {
+      v.muted = false
+      void v.play().catch(() => {})
+    } else v.pause()
   }
 
   return (
@@ -56,9 +54,8 @@ function Video({ url, es, raised }: { url: string; es: boolean; raised: boolean 
         playsInline
         preload="auto"
         onClick={toggle}
-        onLoadedMetadata={(e) => {
+        onLoadedMetadata={() => {
           started.current = true
-          setDuration(e.currentTarget.duration || 0)
         }}
         onCanPlay={() => {
           const v = ref.current
@@ -72,8 +69,6 @@ function Video({ url, es, raised }: { url: string; es: boolean; raised: boolean 
         onPlay={() => setPlaying(true)}
         onPause={() => setPlaying(false)}
         onEmptied={() => setPlaying(false)}
-        onTimeUpdate={(e) => setTime(e.currentTarget.currentTime)}
-        onVolumeChange={(e) => setMuted(e.currentTarget.muted)}
         onError={() => setUseOriginal(true)}
         className="h-full w-full object-contain"
       />
@@ -85,56 +80,11 @@ function Video({ url, es, raised }: { url: string; es: boolean; raised: boolean 
         </span>
       )}
 
-      {/* Tocar o arrastrar aquí no cambia de vídeo */}
-      <div
-        className={`absolute inset-x-0 flex items-center gap-3 px-4 py-2 text-white drop-shadow-[0_0_3px_black] ${
-          raised ? 'bottom-[calc(3.75rem+env(safe-area-inset-bottom))]' : 'bottom-[env(safe-area-inset-bottom)]'
-        }`}
-        onTouchStart={(e) => e.stopPropagation()}
-      >
-        <button type="button" onClick={toggle} aria-label={playing ? (es ? 'Pausar' : 'Pause') : es ? 'Reproducir' : 'Play'} className="p-1">
-          {playing ? <Pause className="h-5 w-5 fill-white" /> : <Play className="h-5 w-5 fill-white" />}
-        </button>
-        <span className="text-xs tabular-nums">{clock(time)}</span>
-        <input
-          type="range"
-          min={0}
-          max={duration || 0}
-          step={0.1}
-          value={time}
-          onChange={(e) => {
-            const value = Number(e.target.value)
-            if (ref.current) ref.current.currentTime = value
-            setTime(value)
-          }}
-          aria-label={es ? 'Posición del vídeo' : 'Video position'}
-          className="h-6 min-w-0 flex-1 accent-[var(--gold)]"
-        />
-        <span className="text-xs tabular-nums">{clock(duration)}</span>
-        <button
-          type="button"
-          onClick={() => {
-            const speeds = [1, 1.25, 1.5, 2, 0.5]
-            const value = speeds[(speeds.indexOf(speed) + 1) % speeds.length]
-            if (ref.current) ref.current.playbackRate = value
-            setSpeed(value)
-          }}
-          aria-label={es ? 'Velocidad' : 'Speed'}
-          className="min-w-10 p-1 text-xs font-semibold tabular-nums"
-        >
-          {speed}x
-        </button>
-        <button
-          type="button"
-          onClick={() => {
-            if (ref.current) ref.current.muted = !ref.current.muted
-          }}
-          aria-label={muted ? (es ? 'Activar sonido' : 'Unmute') : es ? 'Silenciar' : 'Mute'}
-          className="p-1"
-        >
-          {muted ? <VolumeX className="h-5 w-5" /> : <Volume2 className="h-5 w-5" />}
-        </button>
-      </div>
+      <VideoControls
+        videoRef={ref}
+        es={es}
+        className={raised ? 'bottom-[calc(3.75rem+env(safe-area-inset-bottom))]' : 'bottom-[env(safe-area-inset-bottom)]'}
+      />
     </div>
   )
 }
@@ -169,21 +119,20 @@ export function FullscreenGallery({
     }
   }, [])
 
-  // Pantalla completa de verdad (sin las barras del navegador). El iPhone no lo permite: allí ocupa toda la página.
+  // La pantalla completa (sin pestañas ni barra de tareas) la pide quien abre la galería. Aquí: si se sale de
+  // ella con Esc, se cierra la galería; y al cerrar la galería, se sale.
   const closeRef = useRef(onClose)
   closeRef.current = onClose
   useEffect(() => {
-    const el = dialogRef.current
-    let entered = false
+    let entered = !!document.fullscreenElement
     const onChange = () => {
-      if (document.fullscreenElement === el) entered = true
-      else if (entered && !document.fullscreenElement) closeRef.current() // salió con Esc o con el gesto «atrás»
+      if (document.fullscreenElement === document.documentElement) entered = true
+      else if (entered && !document.fullscreenElement) closeRef.current()
     }
     document.addEventListener('fullscreenchange', onChange)
-    void el?.requestFullscreen?.().catch(() => {})
     return () => {
       document.removeEventListener('fullscreenchange', onChange)
-      if (document.fullscreenElement === el) void document.exitFullscreen().catch(() => {})
+      if (document.fullscreenElement === document.documentElement) void document.exitFullscreen().catch(() => {})
     }
   }, [])
 
