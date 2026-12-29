@@ -162,7 +162,7 @@ export function SiteHeader({ sections }: { sections?: VisibilitySettings } = {})
             width={44}
             height={44}
             // En modo claro, el logo dorado claro se pierde sobre el fondo: se le pone detrás un círculo oscuro.
-            className={`h-10 w-10 rounded-full object-contain sm:h-11 sm:w-11 ${scrolled && theme === 'light' ? 'bg-[#0b0e14] p-0.5' : ''}`}
+            className="h-10 w-10 object-contain sm:h-11 sm:w-11"
             priority
           />
           <span className={`hidden text-lg font-bold tracking-tight min-[360px]:inline ${textStrong}`}>
