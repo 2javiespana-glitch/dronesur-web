@@ -1,6 +1,6 @@
 'use client'
 
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { HourlyStats } from '@/components/hourly-stats'
 import { VisitsCalendar, type CalendarRange } from '@/components/visits-calendar'
 
@@ -21,20 +21,24 @@ const primaryButton =
 const secondaryButton =
   'inline-flex items-center justify-center rounded-lg border border-border px-3 py-1.5 text-xs font-semibold transition hover:bg-muted disabled:opacity-60'
 
-const RANGES = [7, 30, 90]
-
 // Últimas visitas: se ven 5 y, con «Ver más», se van sumando de 20 en 20 hasta donde llega el registro (1 año).
 const RECENT_FIRST = 5
 const RECENT_STEP = 20
 
-// Vistas de «Visitas a la web por hora»: la cuadrícula por horas (la de siempre) y calendarios por día.
+// Un solo selector de periodo para todo el apartado: provincias, horas o calendario, carteles y últimas visitas.
 type View = 'hours' | CalendarRange
 const VIEWS: { id: View; label: string }[] = [
   { id: 'hours', label: '7d (horas)' },
-  { id: '30', label: '30 días' },
-  { id: '90', label: '90 días' },
+  { id: '30', label: '30d' },
+  { id: '90', label: '90d' },
   { id: 'all', label: 'Historial' },
 ]
+
+// Días que pide cada vista. En «Historial», provincias y carteles llegan hasta donde se guardan (unos 13 meses).
+const DAYS: Record<View, number> = { hours: 7, '30': 30, '90': 90, all: 400 }
+
+// Fecha en Madrid (AAAA-MM-DD), para saber si una visita entra en el periodo.
+const madridDate = (t: number) => new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Madrid' }).format(new Date(t))
 
 function formatTime(ts: number) {
   return new Intl.DateTimeFormat('es-ES', {
@@ -45,12 +49,13 @@ function formatTime(ts: number) {
 }
 
 export function VisitsPanel({ password }: { password: string }) {
-  const [days, setDays] = useState(30)
   const [data, setData] = useState<Data | null>(null)
   const [error, setError] = useState('')
   const [loading, setLoading] = useState(true)
   const [tick, setTick] = useState(0) // sube al pulsar «Actualizar» o reiniciar, para que las horas se recarguen también
-  const [view, setView] = useState<View>('hours') // por defecto la cuadrícula por horas, para no saturar el panel
+  const [view, setView] = useState<View>('hours') // por defecto los últimos 7 días, para no saturar el panel
+  const days = DAYS[view]
+  const request = useRef(0) // si cambias de periodo rápido, solo vale la última respuesta
   // «Ver más» de las últimas visitas: el registro completo se pide solo la primera vez que se pulsa.
   const [history, setHistory] = useState<Visit[] | null>(null)
   const [historyLoading, setHistoryLoading] = useState(false)
@@ -81,6 +86,7 @@ export function VisitsPanel({ password }: { password: string }) {
   }
 
   const load = useCallback(async () => {
+    const id = ++request.current
     setLoading(true)
     setError('')
     try {
@@ -90,11 +96,11 @@ export function VisitsPanel({ password }: { password: string }) {
       })
       const json = await res.json().catch(() => null)
       if (!res.ok) throw new Error(json?.error || 'No se pudieron cargar las visitas.')
-      setData(json as Data)
+      if (id === request.current) setData(json as Data)
     } catch (e) {
-      setError(e instanceof Error ? e.message : 'No se pudieron cargar las visitas.')
+      if (id === request.current) setError(e instanceof Error ? e.message : 'No se pudieron cargar las visitas.')
     } finally {
-      setLoading(false)
+      if (id === request.current) setLoading(false)
     }
   }, [days, password])
 
@@ -125,24 +131,29 @@ export function VisitsPanel({ password }: { password: string }) {
   }
 
   // Lista que se enseña: al principio las 5 de siempre; tras «Ver más», el registro completo.
-  const visitsList = history ?? data?.recent ?? []
+  const since = madridDate(Date.now() - (days - 1) * 24 * 60 * 60 * 1000)
+  const visitsList = (history ?? data?.recent ?? []).filter((v) => madridDate(v.t) >= since)
   const visibleVisits = visitsList.slice(0, shown)
-  const hasMore = history ? shown < history.length : true
+  const hasMore = history ? shown < visitsList.length : true
 
   const max = data?.totals[0]?.visits || 1
   const refMax = data?.refs?.[0]?.visits || 1
 
   return (
     <div className="mt-6 space-y-6">
-      <div className="flex flex-wrap items-center gap-2">
-        {RANGES.map((r) => (
+      <div className="flex flex-wrap items-center gap-2" role="group" aria-label="Periodo de las visitas">
+        {VIEWS.map((v) => (
           <button
-            key={r}
+            key={v.id}
             type="button"
-            onClick={() => setDays(r)}
-            className={days === r ? primaryButton : secondaryButton}
+            aria-pressed={view === v.id}
+            onClick={() => {
+              setView(v.id)
+              setShown(RECENT_FIRST)
+            }}
+            className={view === v.id ? primaryButton : secondaryButton}
           >
-            Últimos {r} días
+            {v.label}
           </button>
         ))}
         <button
@@ -193,21 +204,7 @@ export function VisitsPanel({ password }: { password: string }) {
         </ul>
       </div>
 
-      <div className="space-y-3">
-        <div className="flex flex-wrap items-center gap-2" role="group" aria-label="Vista de las visitas a la web">
-          <span className="mr-1 text-xs font-medium text-muted-foreground">Vista:</span>
-          {VIEWS.map((v) => (
-            <button
-              key={v.id}
-              type="button"
-              aria-pressed={view === v.id}
-              onClick={() => setView(v.id)}
-              className={view === v.id ? primaryButton : secondaryButton}
-            >
-              {v.label}
-            </button>
-          ))}
-        </div>
+      <div>
         {view === 'hours' ? (
           <HourlyStats password={password} kind="web" days={7} reloadKey={tick} />
         ) : (
@@ -251,7 +248,7 @@ export function VisitsPanel({ password }: { password: string }) {
 
       <div className="rounded-2xl border border-border bg-card p-5">
         <h3 className="text-base font-bold">Últimas visitas</h3>
-        {!loading && data && data.recent.length === 0 && (
+        {!loading && data && visitsList.length === 0 && (
           <p className="mt-4 text-sm text-muted-foreground">Sin visitas recientes.</p>
         )}
         <ul className="mt-4 divide-y divide-border">
@@ -285,7 +282,7 @@ export function VisitsPanel({ password }: { password: string }) {
             )}
             {history && (
               <span className="text-xs text-muted-foreground">
-                Mostrando {Math.min(shown, history.length)} de {history.length} (se guardan 1 año)
+                Mostrando {visibleVisits.length} de {visitsList.length} en este periodo
               </span>
             )}
           </div>

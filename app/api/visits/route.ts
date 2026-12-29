@@ -213,18 +213,26 @@ export async function GET(req: Request) {
     }
   }
 
-  const days = Math.min(Math.max(Math.round(Number(url.searchParams.get('days'))) || 30, 1), 90)
+  const days = Math.min(Math.max(Math.round(Number(url.searchParams.get('days'))) || 30, 1), 400)
 
   try {
     const dates = Array.from({ length: days }, (_, i) => madridDay(i))
-    const [hashes, refHashes] = await Promise.all([
-      Promise.all(dates.map((d) => redis(['HGETALL', DAY_KEY(d)]))),
-      Promise.all(dates.map((d) => redis(['HGETALL', REF_KEY(d)]))),
-    ])
+    // Por tandas de 30 días, para no lanzar cientos de consultas a la vez en «Historial».
+    const hashes: unknown[] = []
+    const refHashes: unknown[] = []
+    for (let from = 0; from < dates.length; from += 30) {
+      const batch = dates.slice(from, from + 30)
+      const [a, b] = await Promise.all([
+        Promise.all(batch.map((d) => redis(['HGETALL', DAY_KEY(d)]))),
+        Promise.all(batch.map((d) => redis(['HGETALL', REF_KEY(d)]))),
+      ])
+      hashes.push(...a)
+      refHashes.push(...b)
+    }
 
     // Visitas por «ref» (carteles, tarjetas, QR...) sumadas en todo el periodo.
     const refTotals: Record<string, number> = {}
-    for (const flat of refHashes as unknown[]) {
+    for (const flat of refHashes) {
       if (!Array.isArray(flat)) continue
       for (let k = 0; k + 1 < flat.length; k += 2) {
         const name = String(flat[k])
