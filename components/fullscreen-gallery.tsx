@@ -27,6 +27,7 @@ function Video({ url, es, raised }: { url: string; es: boolean; raised: boolean 
   const [useOriginal, setUseOriginal] = useState(false)
   const [playing, setPlaying] = useState(false)
   const [muted, setMuted] = useState(false)
+  const [speed, setSpeed] = useState(1)
   const [time, setTime] = useState(0)
   const [duration, setDuration] = useState(0)
   const started = useRef(false)
@@ -110,6 +111,19 @@ function Video({ url, es, raised }: { url: string; es: boolean; raised: boolean 
           className="h-6 min-w-0 flex-1 accent-[var(--gold)]"
         />
         <span className="text-xs tabular-nums">{clock(duration)}</span>
+        <button
+          type="button"
+          onClick={() => {
+            const speeds = [1, 1.25, 1.5, 2, 0.5]
+            const value = speeds[(speeds.indexOf(speed) + 1) % speeds.length]
+            if (ref.current) ref.current.playbackRate = value
+            setSpeed(value)
+          }}
+          aria-label={es ? 'Velocidad' : 'Speed'}
+          className="min-w-10 p-1 text-xs font-semibold tabular-nums"
+        >
+          {speed}x
+        </button>
         <button
           type="button"
           onClick={() => {
@@ -271,8 +285,8 @@ export function FullscreenGallery({
               data-active={i === index}
               onClick={() => onIndex(i)}
               aria-label={`${i + 1} / ${count}`}
-              className={`relative h-11 w-11 shrink-0 overflow-hidden rounded-md border-2 bg-black/40 transition first:ml-auto last:mr-auto ${
-                i === index ? 'border-[var(--gold)]' : 'border-transparent opacity-60'
+              className={`relative h-11 w-11 shrink-0 overflow-hidden rounded-md border-2 bg-black transition first:ml-auto last:mr-auto ${
+                i === index ? 'border-[var(--gold)]' : 'border-white/60'
               }`}
             >
               {item.type === 'video' ? (
