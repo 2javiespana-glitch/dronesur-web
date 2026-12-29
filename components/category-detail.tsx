@@ -25,6 +25,7 @@ import { albumVideoUrl, photoUrl, thumbUrl, videoPosterUrl, videoThumbUrl } from
 import { PanoramaViewer } from '@/components/panorama-viewer'
 import { Model3DViewer } from '@/components/model-3d-viewer'
 import { EmbedViewer } from '@/components/embed-viewer'
+import { VideoControls } from '@/components/video-controls'
 import { FullscreenGallery } from '@/components/fullscreen-gallery'
 import { OwnershipNotice } from '@/components/content-notice'
 
@@ -83,15 +84,15 @@ function useCoarsePointer(): boolean | null {
 }
 
 // Vídeo de un álbum.
-// · Ordenador: sin franjas negras (la ventana toma la forma del vídeo), empieza solo y sin sonido.
+// · Ordenador: sin franjas negras (la ventana toma la forma del vídeo) y empieza solo, con sonido si el navegador deja.
 // · Móvil/tableta: se ve la miniatura y, al tocarla, se abre la galería a pantalla completa.
-// En ordenador lleva los controles del navegador; su botón de pantalla completa abre la galería con miniaturas.
+// En ordenador, al pasar el ratón sale la barra propia; su pantalla completa abre la galería con miniaturas.
 // Se pide la copia Full HD que prepara Cloudinary; si en STALL_MS no ha empezado a llegar (Cloudinary aún la está
 // preparando y la petición se queda esperando sin dar error), o si da error, se cambia al archivo original, que
 // Cloudinary sirve al momento. Sin esto el vídeo se quedaba cargando más de un minuto.
 const STALL_MS = 6000
 
-function AlbumVideo({ url, paused, onExpand }: { url: string; paused: boolean; onExpand: () => void }) {
+function AlbumVideo({ url, es, paused, onExpand }: { url: string; es: boolean; paused: boolean; onExpand: () => void }) {
   const transformed = albumVideoUrl(url)
   const canFallback = transformed !== url
   const coarse = useCoarsePointer()
@@ -121,21 +122,16 @@ function AlbumVideo({ url, paused, onExpand }: { url: string; paused: boolean; o
     const v = ref.current
     if (coarse !== false || !v || !v.paused || autoTried.current) return
     autoTried.current = true
-    void v.play().catch(() => {})
+    v.muted = false
+    void v.play().catch(() => {
+      v.muted = true
+      void v.play().catch(() => {})
+    })
   }
   useEffect(() => {
     if (coarse === false && (ref.current?.readyState ?? 0) >= 3) autoPlay()
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [coarse])
-
-  // El botón de pantalla completa del reproductor: en vez del vídeo solo, se abre la galería.
-  useEffect(() => {
-    const onChange = () => {
-      if (document.fullscreenElement === ref.current) void document.exitFullscreen().then(onExpand)
-    }
-    document.addEventListener('fullscreenchange', onChange)
-    return () => document.removeEventListener('fullscreenchange', onChange)
-  }, [onExpand])
 
   // Con la pantalla completa abierta, el vídeo pequeño se para (y en ordenador sigue al cerrarla).
   useEffect(() => {
@@ -162,11 +158,15 @@ function AlbumVideo({ url, paused, onExpand }: { url: string; paused: boolean; o
       onPlay={() => setPlaying(true)}
       onPause={() => setPlaying(false)}
       onEmptied={() => setPlaying(false)}
-      onClick={coarse ? onExpand : undefined}
-      controls={coarse === false}
+      onClick={(e) => {
+        const v = e.currentTarget
+        if (coarse) onExpand()
+        else if (v.muted && !v.paused) v.muted = false
+        else if (v.paused) void v.play().catch(() => {})
+        else v.pause()
+      }}
       onError={fallBack}
       className="block max-h-[78vh] w-auto max-w-full cursor-pointer"
-      muted={coarse === false}
       loop={coarse === false}
       playsInline
       preload={coarse ? 'metadata' : 'auto'}
@@ -177,6 +177,14 @@ function AlbumVideo({ url, paused, onExpand }: { url: string; paused: boolean; o
           <Play className="h-8 w-8 fill-white text-white" />
         </span>
       </span>
+    )}
+    {coarse === false && (
+      <VideoControls
+        videoRef={ref}
+        es={es}
+        onFullscreen={onExpand}
+        className="bottom-0 opacity-0 transition-opacity group-hover:opacity-100 focus-within:opacity-100"
+      />
     )}
     </>
   )
@@ -206,6 +214,13 @@ export function CategoryDetail({
   const stripRef = useRef<HTMLDivElement>(null)
   const [fullscreen, setFullscreen] = useState(false)
   const touchX = useRef<number | null>(null)
+
+  // La pantalla completa se pide en el mismo clic (si se pide después, el navegador puede rechazarla).
+  // Se pone toda la página, y la galería la cubre. El iPhone no lo permite: allí solo ocupa la página.
+  const openGallery = () => {
+    void document.documentElement.requestFullscreen?.().catch(() => {})
+    setFullscreen(true)
+  }
 
   // La descripción de una foto en el idioma de la página (la del otro idioma si falta).
   const altOf = (item: GalleryItem) => (lang === 'en' ? item.altEn || item.alt || '' : item.alt || '')
@@ -355,7 +370,7 @@ export function CategoryDetail({
                 // Fotos y vídeos: la ventana toma la forma del propio archivo (sin franjas negras ni recortes).
                 <div
                   key={current.id}
-                  className="relative mx-auto w-fit max-w-full overflow-hidden rounded-2xl border border-border"
+                  className="group relative mx-auto w-fit max-w-full overflow-hidden rounded-2xl border border-border"
                   onTouchStart={
                     current.type === 'image' ? (e) => void (touchX.current = e.touches[0]?.clientX ?? null) : undefined
                   }
@@ -373,19 +388,19 @@ export function CategoryDetail({
                   }
                 >
                   {current.type === 'video' ? (
-                    <AlbumVideo url={current.url} paused={fullscreen} onExpand={() => setFullscreen(true)} />
+                    <AlbumVideo url={current.url} es={es} paused={fullscreen} onExpand={openGallery} />
                   ) : (
                     <img
                       src={photoUrl(current.url, 2000) || '/placeholder.svg'}
                       alt={altOf(current) || `${tl(category.title)} ${index + 1}`}
-                      onClick={() => setFullscreen(true)}
+                      onClick={openGallery}
                       className="block max-h-[78vh] w-auto max-w-full cursor-zoom-in"
                     />
                   )}
                   {arrows}
                   <button
                     type="button"
-                    onClick={() => setFullscreen(true)}
+                    onClick={openGallery}
                     aria-label={es ? 'Ver a pantalla completa' : 'View fullscreen'}
                     className="absolute right-3 top-3 z-10 rounded-full border border-white/30 bg-black/40 p-2 text-white backdrop-blur-sm transition hover:bg-black/70"
                   >
