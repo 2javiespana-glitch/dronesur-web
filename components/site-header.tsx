@@ -135,9 +135,10 @@ export function SiteHeader({ sections }: { sections?: VisibilitySettings } = {})
     }
   }, [idsKey, pathname])
 
-  // Sin scroll, la cabecera tiene un fondo oscuro FIJO (en modo claro y oscuro), así que el texto
-  // debe ser claro. Con scroll, el fondo sigue al tema y el texto usa los colores del tema.
-  const onDark = !scrolled
+  // En modo claro la cabecera es clara siempre, también arriba del todo. En modo oscuro, sin scroll tiene
+  // un fondo oscuro fijo (texto claro) y con scroll sigue al tema.
+  const solid = scrolled || theme === 'light'
+  const onDark = !solid
   const textStrong = onDark ? 'text-white' : 'text-foreground'
   const textSoft = onDark ? 'text-white/85' : 'text-foreground/80'
   const textDim = onDark ? 'text-white/70 hover:text-white' : 'text-foreground/70 hover:text-foreground'
@@ -149,7 +150,7 @@ export function SiteHeader({ sections }: { sections?: VisibilitySettings } = {})
       // Con el fondo oscuro fijo, el dorado de los textos es el brillante; con el fondo claro, el dorado más oscuro (se lee mejor).
       style={onDark ? ({ '--gold-text': 'var(--gold-soft)' } as React.CSSProperties) : undefined}
       className={`fixed inset-x-0 top-0 z-50 transition-all duration-300 ${
-        scrolled
+        solid
           ? 'border-b border-border bg-background/80 backdrop-blur-xl'
           : 'border-b border-white/10 bg-[#0b0e14]/90 backdrop-blur-md'
       }`}
@@ -161,7 +162,6 @@ export function SiteHeader({ sections }: { sections?: VisibilitySettings } = {})
             alt="Dronesur"
             width={44}
             height={44}
-            // En modo claro, el logo dorado claro se pierde sobre el fondo: se le pone detrás un círculo oscuro.
             className="h-10 w-10 object-contain sm:h-11 sm:w-11"
             priority
           />
