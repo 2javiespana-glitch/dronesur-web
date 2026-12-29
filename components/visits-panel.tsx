@@ -30,7 +30,7 @@ const RECENT_STEP = 20
 // Vistas de «Visitas a la web por hora»: la cuadrícula por horas (la de siempre) y calendarios por día.
 type View = 'hours' | CalendarRange
 const VIEWS: { id: View; label: string }[] = [
-  { id: 'hours', label: 'Por horas' },
+  { id: 'hours', label: '7d (horas)' },
   { id: '30', label: '30 días' },
   { id: '90', label: '90 días' },
   { id: 'all', label: 'Historial' },
@@ -209,7 +209,7 @@ export function VisitsPanel({ password }: { password: string }) {
           ))}
         </div>
         {view === 'hours' ? (
-          <HourlyStats password={password} kind="web" days={days} reloadKey={tick} />
+          <HourlyStats password={password} kind="web" days={7} reloadKey={tick} />
         ) : (
           <VisitsCalendar password={password} range={view} reloadKey={tick} />
         )}
