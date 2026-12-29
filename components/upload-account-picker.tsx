@@ -119,7 +119,7 @@ function PickerDialog({
         className="relative z-10 max-h-[calc(100svh-2rem)] w-full max-w-lg overflow-y-auto rounded-2xl border border-border bg-card p-6 shadow-2xl"
       >
         <div className="flex items-center gap-2">
-          <UploadCloud className="h-5 w-5 text-[var(--gold)]" />
+          <UploadCloud className="h-5 w-5 text-gold" />
           <h3 className="text-lg font-bold">¿A qué cuenta va {n > 1 ? 'cada vídeo' : 'el vídeo'}?</h3>
         </div>
         <p className="mt-1 text-xs text-muted-foreground">

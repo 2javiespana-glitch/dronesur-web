@@ -167,7 +167,7 @@ export function DropZone({
           aria-hidden="true"
           className="pointer-events-none absolute inset-0 z-10 flex items-center justify-center gap-2 rounded-[inherit] border-2 border-dashed border-[var(--gold)] bg-background/80 text-sm font-semibold text-foreground"
         >
-          <UploadCloud className="h-5 w-5 text-[var(--gold)]" />
+          <UploadCloud className="h-5 w-5 text-gold" />
           {label}
         </div>
       )}

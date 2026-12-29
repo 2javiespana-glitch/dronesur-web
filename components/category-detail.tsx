@@ -306,7 +306,7 @@ export function CategoryDetail({
                       <div className="absolute inset-0 bg-black/20 transition group-hover:bg-black/10" />
                     </div>
                     <div className="flex items-center gap-1.5 px-2.5 py-2">
-                      <FolderIcon className="h-3.5 w-3.5 shrink-0 text-[var(--gold)]" />
+                      <FolderIcon className="h-3.5 w-3.5 shrink-0 text-gold" />
                       <span className="truncate text-xs font-semibold">{f.title}</span>
                       <span className="ml-auto shrink-0 text-[10px] text-muted-foreground">
                         {f.items.length}

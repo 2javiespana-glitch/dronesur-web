@@ -52,28 +52,28 @@
 
 :root {
   color-scheme: light;
-  --background: #faf9f6;
-  --foreground: #1a1a1a;
+  --background: #f2efe7;
+  --foreground: #141414;
   --card: #ffffff;
-  --card-foreground: #1a1a1a;
+  --card-foreground: #141414;
   --popover: #ffffff;
-  --popover-foreground: #1a1a1a;
+  --popover-foreground: #141414;
   --primary: #1a1a1a;
   --primary-foreground: #faf9f6;
-  --secondary: #f2efe6;
+  --secondary: #e9e4d6;
   --secondary-foreground: #1a1a1a;
-  --muted: #f2efe6;
-  --muted-foreground: #6b6b6b;
-  --accent: #f7f1df;
+  --muted: #e9e4d6;
+  --muted-foreground: #4d4a43;
+  --accent: #f3e8c4;
   --accent-foreground: #1a1a1a;
   --destructive: oklch(0.577 0.245 27.325);
-  --border: #e6e1d5;
-  --input: #e6e1d5;
-  --ring: #d4af37;
-  --gold: #bf9b30;
+  --border: #d3cbb6;
+  --input: #948b74;
+  --ring: #8a6a08;
+  --gold: #c9a12a;
   /* Dorado para TEXTO sobre fondo claro: más oscuro que --gold para que se lea (contraste ~5:1). */
-  --gold-text: #80620a;
-  --gold-soft: #e5c158;
+  --gold-text: #6e5303;
+  --gold-soft: #dfbb4a;
   --gold-foreground: #1a1a1a;
   --chart-1: oklch(0.87 0 0);
   --chart-2: oklch(0.556 0 0);

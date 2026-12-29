@@ -60,7 +60,7 @@ function NotFoundBody() {
           </Link>
           <Link
             href={c.servicesHref}
-            className="inline-flex items-center justify-center gap-2 rounded-full border border-border px-7 py-3 text-sm font-semibold transition hover:border-[var(--gold)] hover:text-[var(--gold)]"
+            className="inline-flex items-center justify-center gap-2 rounded-full border border-border px-7 py-3 text-sm font-semibold transition hover:border-[var(--gold)] hover:text-gold"
           >
             {c.services}
             <ArrowRight className="h-4 w-4" aria-hidden="true" />

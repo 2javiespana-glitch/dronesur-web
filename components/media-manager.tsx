@@ -536,7 +536,7 @@ function AddTile({
         </>
       ) : dragOver ? (
         <>
-          <UploadCloud className="h-7 w-7 text-[var(--gold)]" />
+          <UploadCloud className="h-7 w-7 text-gold" />
           <span className="text-sm font-semibold">Suelta para subir</span>
         </>
       ) : (
@@ -569,7 +569,7 @@ function Section({
     <div className="mt-6">
       <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
         <div className="flex min-w-0 items-center gap-2">
-          <Folder className="h-4 w-4 shrink-0 text-[var(--gold)]" />
+          <Folder className="h-4 w-4 shrink-0 text-gold" />
           <h4 className="truncate text-sm font-bold">{title}</h4>
           {subtitle && <span className="shrink-0 text-xs text-muted-foreground">{subtitle}</span>}
         </div>

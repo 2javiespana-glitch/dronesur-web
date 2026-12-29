@@ -45,7 +45,7 @@ export function OwnershipNotice({
     <p
       className={`flex items-start gap-2 text-pretty rounded-xl border border-[var(--gold)]/30 bg-[var(--gold)]/5 px-3 py-2.5 text-xs leading-relaxed text-muted-foreground ${className}`}
     >
-      <Copyright className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[var(--gold)]" aria-hidden="true" />
+      <Copyright className="mt-0.5 h-3.5 w-3.5 shrink-0 text-gold" aria-hidden="true" />
       <span>{text}</span>
     </p>
   )
