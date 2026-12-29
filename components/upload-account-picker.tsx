@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from 'react'
 import { UploadCloud } from 'lucide-react'
 import { configuredAccounts } from '@/lib/cloudinary'
 import type { AccountUsage } from '@/lib/cloudinary-usage'
+import { videosLabel, useAccountFiles } from '@/components/account-counts'
 import { useDialogFocus } from '@/lib/use-dialog-focus'
 
 // Ventana que sale al subir vídeos cuando en «Subir a:» tienes marcado «Elegir en cada vídeo».
@@ -62,6 +63,7 @@ function PickerDialog({
   const dialogRef = useRef<HTMLDivElement>(null)
   useDialogFocus(true, dialogRef)
   const accounts = configuredAccounts()
+  const files = useAccountFiles()
   const [choices, setChoices] = useState<string[]>(() => request.files.map(() => 'auto'))
   const [usage, setUsage] = useState<AccountUsage[] | null>(null)
 
@@ -90,7 +92,7 @@ function PickerDialog({
   const optionLabel = (a: (typeof accounts)[number]) => {
     const pct = usage?.find((u) => u.number === a.index + 1)?.percent
     const label = a.account.label ? ` · ${a.account.label}` : ''
-    return `Cloudinary ${a.index + 1}${label}${typeof pct === 'number' ? ` · ${pct}% de créditos` : ''}`
+    return `Cloudinary ${a.index + 1}${label}${videosLabel(files, a.index + 1)}${typeof pct === 'number' ? ` · ${pct}% de créditos` : ''}`
   }
 
   const setOne = (i: number, value: string) => setChoices((prev) => prev.map((c, k) => (k === i ? value : c)))

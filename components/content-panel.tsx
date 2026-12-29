@@ -4,6 +4,8 @@ import { useEffect, useRef, useState } from 'react'
 import { UploadCloud } from 'lucide-react'
 import { T } from '@/lib/content'
 import { uploadToCloudinary } from '@/lib/cloudinary'
+import { AccountBadge } from '@/components/account-counts'
+import { UploadAccountSwitch } from '@/components/cloudinary-target'
 import { DropZone, UploadBar } from '@/components/drop-zone'
 import { CITIES } from '@/lib/cities'
 import { AutoSaveStatus, useAutoSave } from '@/lib/use-autosave'
@@ -184,6 +186,8 @@ function ImageField({
             </button>
           )}
           <p className="text-xs text-muted-foreground">O arrastra una foto aquí.</p>
+          <UploadAccountSwitch askable={false} />
+          {value && <AccountBadge url={value} className="self-start" />}
         </div>
       </div>
       {error && <p className="mt-2 text-sm text-destructive">{error}</p>}
@@ -343,6 +347,8 @@ function MusicBlock({
           </button>
         )}
         <span className="text-xs text-muted-foreground">o arrastra aquí un MP3</span>
+        <UploadAccountSwitch askable={false} />
+        {url && <AccountBadge url={url} />}
       </div>
       {progress !== null && <UploadBar percent={progress} />}
       </DropZone>

@@ -10,7 +10,8 @@ import { MAX_LINK_TOTAL, SHARED_CAROUSELS, type SharedCarouselId } from '@/lib/s
 import { checkFile } from '@/lib/media-admin'
 import { optimizeImage } from '@/lib/site-content'
 import { videoPosterUrl } from '@/lib/media-url'
-import { useUploadTarget } from '@/components/cloudinary-target'
+import { UploadAccountSwitch, useUploadTarget } from '@/components/cloudinary-target'
+import { AccountBadge } from '@/components/account-counts'
 import { DropZone, UploadBar } from '@/components/drop-zone'
 import { AutoSaveStatus, flushAllAutosaves, useAutoSave } from '@/lib/use-autosave'
 
@@ -526,6 +527,9 @@ export function LinksPanel({ password }: { password: string }) {
                 <label className="mb-1.5 block text-sm font-medium">
                   Fotos y vídeos propios de este cartel <span className="font-normal text-muted-foreground">(opcional)</span>
                 </label>
+                <div className="mb-2">
+                  <UploadAccountSwitch askable={false} />
+                </div>
                 {draft.media.length > 0 && (
                   <ul className="mb-3 grid grid-cols-2 gap-3 sm:grid-cols-4">
                     {draft.media.map((m, i) => {
@@ -547,6 +551,7 @@ export function LinksPanel({ password }: { password: string }) {
                             <span className="absolute bottom-1.5 left-1.5 rounded bg-black/65 px-1.5 py-0.5 text-[10px] font-semibold text-white">
                               {i + 1}
                             </span>
+                            <AccountBadge url={m.url} className="absolute right-1.5 top-1.5" />
                           </div>
                           <div className="flex items-center justify-between gap-1 p-1.5">
                             <div className="flex gap-1">

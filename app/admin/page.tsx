@@ -11,6 +11,7 @@ import { QuotesPanel } from '@/components/quotes-panel'
 import { VisitsPanel } from '@/components/visits-panel'
 import { LinksPanel } from '@/components/links-panel'
 import { MediaManager } from '@/components/media-manager'
+import { AccountCounts } from '@/components/account-counts'
 import { AdminAccordion } from '@/components/admin-accordion'
 import {
   DEFAULT_QUOTE_DISCOUNT,
@@ -494,7 +495,7 @@ export default function AdminPage() {
         <div>
           <h1 className="text-2xl font-extrabold">{t('admin.title')}</h1>
           <p className="text-sm text-muted-foreground">
-            Drone<span className="text-gold">sur</span> · {reviews.length}
+            Drone<span className="text-gold">sur</span>
           </p>
         </div>
         <div className="flex items-center gap-2">
@@ -515,6 +516,8 @@ export default function AdminPage() {
         Toca un apartado para abrirlo; puedes tener varios abiertos a la vez y cada uno se cierra solo cuando tú lo cierras. Van en el mismo orden que la página principal, y cada uno tiene su casilla para
         mostrarlo u ocultarlo en la web.
       </p>
+
+      <AccountCounts password={pass} />
 
       {/* Lista de apartados desplegables */}
       <div className="mt-4 overflow-hidden rounded-2xl border border-border bg-card">

@@ -114,6 +114,12 @@ export function accountNumber(cloudName: string): number | null {
   return found ? found.index + 1 : null
 }
 
+// En qué cuenta está un archivo ya subido (1 = la primera). null si la dirección no es de tus cuentas.
+export function accountNumberFromUrl(url: string): number | null {
+  const match = /^https:\/\/res\.cloudinary\.com\/([^/]+)\//.exec(url)
+  return match ? accountNumber(match[1]) : null
+}
+
 // ---------- Para enseñarlo en el admin ----------
 // A qué cuenta irá ahora la siguiente subida («Cloudinary 1», «Cloudinary 2»...).
 export type UploadTarget = {

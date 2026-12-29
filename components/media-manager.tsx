@@ -31,6 +31,7 @@ import { accountNumber, getUploadPreference, uploadToCloudinaryDetailed } from '
 import { UploadAccountPicker, chooseVideoAccounts } from '@/components/upload-account-picker'
 import { DropZone, UploadBar, useFileDrop } from '@/components/drop-zone'
 import { CloudinaryAccounts, CloudinaryTarget, UploadAccountSwitch, useUploadTarget } from '@/components/cloudinary-target'
+import { AccountBadge } from '@/components/account-counts'
 import { MOBILE_VIDEO_WIDTH, isAllowedEmbed, playableVideoUrl } from '@/lib/media-url'
 import { detectFile, detectLink } from '@/lib/media-detect'
 import { SHOWCASE_CATEGORY, SHOWCASE_LIMITS, SHOWCASE_MAX_ITEMS } from '@/lib/showcase'
@@ -282,6 +283,7 @@ function MediaTile({
           </span>
         </button>
       )}
+      <AccountBadge url={item.url} className="pointer-events-none absolute left-1/2 top-2 -translate-x-1/2" />
       {playing && <VideoPreview item={item} onClose={() => setPlaying(false)} />}
       {kind === 'panorama' &&
         (onToggle360 ? (
@@ -1774,11 +1776,16 @@ export function MediaManager({
             )}
           </button>
           <div className="min-w-0 flex-1">
-            <p className="text-sm font-bold">Portada de la tarjeta</p>
+            <p className="flex flex-wrap items-center gap-2 text-sm font-bold">
+              Portada de la tarjeta {cover && <AccountBadge url={cover.url} />}
+            </p>
             <p className="text-xs text-muted-foreground">
               La foto que se ve en la portada de la web para esta categoría. Arrastra una foto aquí o pulsa
               «Cambiar portada».
             </p>
+            <div className="mt-2">
+              <UploadAccountSwitch askable={false} />
+            </div>
           </div>
           <input
             ref={coverInputRef}

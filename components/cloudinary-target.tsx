@@ -11,6 +11,7 @@ import {
   type UploadTarget,
 } from '@/lib/cloudinary'
 import type { AccountUsage } from '@/lib/cloudinary-usage'
+import { videosLabel, useAccountFiles } from '@/components/account-counts'
 
 // Pequeño texto del admin que dice a qué cuenta de Cloudinary van las subidas («Cloudinary 1», «Cloudinary 2»).
 // Se actualiza solo cuando una cuenta se llena y las subidas pasan a la siguiente.
@@ -163,11 +164,13 @@ export function CloudinaryAccounts({ password }: { password: string }) {
 // Selector pequeño junto al botón «Añadir» de cada carpeta, álbum y carrusel: elige a qué cuenta de Cloudinary se
 // suben los archivos («Automático», una cuenta concreta, o «Elegir en cada vídeo» para decidirlo al soltarlos).
 // Es la misma elección que la del cuadro de créditos de la cuadrícula de categorías: si la cambias aquí, cambia allí.
-export function UploadAccountSwitch() {
+// `askable={false}` en los sitios que no tienen la ventana de «Elegir en cada vídeo».
+export function UploadAccountSwitch({ askable = true }: { askable?: boolean }) {
+  const files = useAccountFiles()
   const target = useUploadTarget() // para que se redibuje cuando cambia la elección o una cuenta se llena
   const accounts = configuredAccounts()
   if (accounts.length < 2) return null
-  const preference = target ? (target.ask ? 'ask' : target.manual ? target.cloudName : 'auto') : getUploadPreference()
+  const preference = target ? (target.ask ? (askable ? 'ask' : 'auto') : target.manual ? target.cloudName : 'auto') : getUploadPreference()
   return (
     <label className="inline-flex items-center gap-1.5 text-xs text-muted-foreground">
       <span className="font-semibold">Subir a</span>
@@ -182,9 +185,10 @@ export function UploadAccountSwitch() {
           <option key={a.account.cloudName} value={a.account.cloudName}>
             Cloudinary {a.index + 1}
             {a.account.label ? ` · ${a.account.label}` : ''}
+            {videosLabel(files, a.index + 1)}
           </option>
         ))}
-        <option value="ask">Elegir en cada vídeo</option>
+        {askable && <option value="ask">Elegir en cada vídeo</option>}
       </select>
     </label>
   )
