@@ -165,6 +165,24 @@ export async function POST(req: Request) {
     }
   }
 
+  if (body.action === 'reorder') {
+    const slugs = Array.isArray((body as { slugs?: unknown }).slugs)
+      ? ((body as { slugs: unknown[] }).slugs.filter((x) => typeof x === 'string') as string[])
+      : []
+    if (slugs.length === 0 || slugs.length > 500) return fail('Orden no válido', 400)
+
+    try {
+      const categories = await updateJSON<Category[]>(CATEGORIES_KEY, SEED_CATEGORIES, (current) => {
+        // Las que no vengan en la lista (creadas a la vez en otra pestaña) se quedan al final.
+        const position = (c: Category) => (slugs.includes(c.slug) ? slugs.indexOf(c.slug) : slugs.length)
+        return [...current].sort((a, b) => position(a) - position(b))
+      })
+      return NextResponse.json({ categories })
+    } catch (e) {
+      return serverError(e)
+    }
+  }
+
   if (body.action === 'move') {
     const slug = String(body.slug ?? '')
     const direction = body.direction === 'before' || body.direction === 'after' ? body.direction : null

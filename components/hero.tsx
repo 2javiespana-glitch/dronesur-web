@@ -81,6 +81,7 @@ export function Hero({ videos, music, scrollTo = 'servicios', title }: HeroProps
   // true = móvil, false = escritorio, null = aún no se sabe. Solo se carga el vídeo de UNA
   // de las dos versiones (antes se cargaban las dos, aunque una estuviera oculta).
   const [isMobile, setIsMobile] = useState<boolean | null>(null)
+  const [ratios, setRatios] = useState<Record<string, number>>({}) // forma (ancho/alto) de cada vídeo, para el móvil
   // true = el aparato es un móvil (pantalla táctil con el lado corto menor de 640 px), esté en
   // vertical o en horizontal. Una tablet NO cuenta como móvil. Sirve para elegir la CALIDAD del
   // vídeo: así, al girar el móvil, se sigue usando el mismo vídeo ligero (misma dirección) y el
@@ -394,6 +395,10 @@ export function Hero({ videos, music, scrollTo = 'servicios', title }: HeroProps
                 loop={slideCount < 2}
                 playsInline
                 preload="auto"
+                onLoadedMetadata={(e) => {
+                  const { videoWidth: w, videoHeight: h } = e.currentTarget
+                  if (w && h) setRatios((r) => (r[v.id] === w / h ? r : { ...r, [v.id]: w / h }))
+                }}
                 onCanPlay={(e) => {
                   setReady((r) => (r[v.id] ? r : { ...r, [v.id]: true }))
                   if (stalledId === v.id) setStalledId(null)
@@ -528,14 +533,20 @@ export function Hero({ videos, music, scrollTo = 'servicios', title }: HeroProps
     </>
   )
 
+  const boxRatio = (current && ratios[current.id]) || 16 / 9
+
   return (
     <section
       id="top"
       onPointerDown={revealOnTouch}
-      className="group relative mt-16 w-full overflow-hidden bg-black sm:h-[calc(100svh-4rem)] sm:min-h-[32rem]"
+      className="group relative mt-16 w-full overflow-hidden bg-background sm:bg-black sm:h-[calc(100svh-4rem)] sm:min-h-[32rem]"
     >
-      {/* ---------- MÓVIL: caja de vídeo horizontal (estilo YouTube), sin recortar ---------- */}
-      <div className="relative aspect-video w-full sm:hidden">
+      {/* ---------- MÓVIL: caja con la forma de cada vídeo, sin recortar ni franjas ---------- */}
+      <div
+        className="relative mx-auto transition-[width,aspect-ratio] duration-500 sm:hidden"
+        // La caja toma la forma del vídeo que se ve. Si es muy alto, se estrecha para no pasar del 80 % de la pantalla.
+        style={{ aspectRatio: boxRatio, width: `min(100%, ${80 * boxRatio}svh)` }}
+      >
         {renderSlides(true)}
         <div className="pointer-events-none absolute inset-0 bg-black/10" />
         {controls(true)}

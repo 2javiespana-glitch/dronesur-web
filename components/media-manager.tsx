@@ -32,6 +32,7 @@ import { UploadAccountPicker, chooseVideoAccounts } from '@/components/upload-ac
 import { DropZone, UploadBar, useFileDrop } from '@/components/drop-zone'
 import { CloudinaryAccounts, CloudinaryTarget, UploadAccountSwitch, useUploadTarget } from '@/components/cloudinary-target'
 import { AccountBadge } from '@/components/account-counts'
+import { useDragSort } from '@/lib/use-drag-sort'
 import { MOBILE_VIDEO_WIDTH, isAllowedEmbed, playableVideoUrl } from '@/lib/media-url'
 import { detectFile, detectLink } from '@/lib/media-detect'
 import { SHOWCASE_CATEGORY, SHOWCASE_LIMITS, SHOWCASE_MAX_ITEMS } from '@/lib/showcase'
@@ -241,7 +242,7 @@ function VideoPreview({ item, onClose }: { item: MediaItem; onClose: () => void 
             if (src !== item.url) setSrc(item.url)
             else setFailed(true)
           }}
-          className="max-h-[70vh] w-full rounded-lg bg-black"
+          className="mx-auto block max-h-[70vh] w-auto max-w-full rounded-lg"
         />
       )}
     </Modal>
@@ -1233,6 +1234,23 @@ export function MediaManager({
     setCategories(res.data.categories)
   }
 
+  // Arrastrar una tarjeta de categoría hasta el puesto de otra.
+  const categorySort = useDragSort(async (from, to) => {
+    const slugs = categories.map((c) => c.slug)
+    const a = slugs.indexOf(from)
+    const b = slugs.indexOf(to)
+    if (a < 0 || b < 0) return
+    slugs.splice(b, 0, ...slugs.splice(a, 1))
+    setCategories((prev) => [...prev].sort((x, y) => slugs.indexOf(x.slug) - slugs.indexOf(y.slug))) // se ve al instante
+    const res = await call<{ categories: Category[] }>('/api/categories', 'POST', password, { action: 'reorder', slugs })
+    if (!res.ok) {
+      addError(res.error)
+      void loadAll()
+      return
+    }
+    setCategories(res.data.categories)
+  })
+
   const createCategory = async (texts: CategoryTexts): Promise<string | null> => {
     const res = await call<{ categories: Category[] }>('/api/categories', 'POST', password, {
       action: 'add',
@@ -2028,9 +2046,22 @@ export function MediaManager({
             const albumCount = albums.filter((a) => a.category === cat.slug).length
             const visible = cat.visible !== false
             return (
-              <div key={cat.slug} className="relative h-full">
+              <div
+                key={cat.slug}
+                data-sort-key={cat.slug}
+                className={`relative h-full rounded-2xl transition ${categorySort.itemClass(cat.slug)}`}
+              >
               {/* Flechas para cambiar el orden (no pueden ir dentro del botón de la tarjeta). */}
               <div className="absolute left-3 top-3 z-10 flex gap-1.5">
+                <button
+                  type="button"
+                  {...categorySort.handleProps(cat.slug)}
+                  aria-label={`Arrastrar «${cat.title.es}» para cambiar el orden`}
+                  title="Mantén pulsado y arrastra"
+                  className="flex h-8 w-8 cursor-grab touch-none select-none items-center justify-center rounded-full bg-black/70 text-white transition hover:bg-[var(--gold)] hover:text-[var(--gold-foreground)] active:cursor-grabbing"
+                >
+                  <GripVertical className="h-4 w-4" />
+                </button>
                 <button
                   type="button"
                   onClick={() => void moveCategory(cat.slug, 'before')}

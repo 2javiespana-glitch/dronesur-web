@@ -10,6 +10,7 @@ import {
   ChevronLeft,
   ChevronRight,
   Box,
+  Maximize2,
   Folder as FolderIcon,
   Globe,
   Play,
@@ -24,6 +25,7 @@ import { albumVideoUrl, photoUrl, thumbUrl, videoPosterUrl, videoThumbUrl } from
 import { PanoramaViewer } from '@/components/panorama-viewer'
 import { Model3DViewer } from '@/components/model-3d-viewer'
 import { EmbedViewer } from '@/components/embed-viewer'
+import { FullscreenGallery } from '@/components/fullscreen-gallery'
 import { OwnershipNotice } from '@/components/content-notice'
 
 type GalleryKind = 'image' | 'video' | 'panorama' | 'model3d' | 'embed'
@@ -80,38 +82,15 @@ function useCoarsePointer(): boolean | null {
   return coarse
 }
 
-type FullscreenVideo = HTMLVideoElement & { webkitEnterFullscreen?: () => void; webkitDisplayingFullscreen?: boolean }
-type LockableOrientation = { lock?: (o: string) => Promise<void>; unlock?: () => void }
-
-// Pasa el vídeo a pantalla completa (como YouTube en el móvil). Si el vídeo es horizontal, intenta además girar la
-// pantalla a horizontal; en iPhone el sistema no deja forzar el giro, pero el reproductor ya sale a pantalla completa.
-function enterFullscreen(v: FullscreenVideo) {
-  try {
-    if (document.fullscreenElement || v.webkitDisplayingFullscreen) return
-    if (v.requestFullscreen) {
-      void v
-        .requestFullscreen()
-        .then(() => {
-          if (v.videoWidth >= v.videoHeight) void (screen.orientation as unknown as LockableOrientation).lock?.('landscape')?.catch(() => {})
-        })
-        .catch(() => {})
-    } else {
-      v.webkitEnterFullscreen?.() // iPhone y iPad
-    }
-  } catch {
-    // Si el navegador no lo permite, el vídeo se queda en su sitio.
-  }
-}
-
 // Vídeo de un álbum.
 // · Ordenador: sin franjas negras (la ventana toma la forma del vídeo), empieza solo y sin sonido.
-// · Móvil/tableta: se ve la miniatura y, al darle a reproducir, pasa a pantalla completa.
+// · Móvil/tableta: se ve la miniatura y, al darle a reproducir, se abre la galería a pantalla completa.
 // Se pide la copia Full HD que prepara Cloudinary; si en STALL_MS no ha empezado a llegar (Cloudinary aún la está
 // preparando y la petición se queda esperando sin dar error), o si da error, se cambia al archivo original, que
 // Cloudinary sirve al momento. Sin esto el vídeo se quedaba cargando más de un minuto.
 const STALL_MS = 6000
 
-function AlbumVideo({ url }: { url: string }) {
+function AlbumVideo({ url, paused, onExpand }: { url: string; paused: boolean; onExpand: () => void }) {
   const transformed = albumVideoUrl(url)
   const canFallback = transformed !== url
   const coarse = useCoarsePointer()
@@ -147,14 +126,14 @@ function AlbumVideo({ url }: { url: string }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [coarse])
 
-  // Al salir de pantalla completa se libera el giro de pantalla.
+  // Con la pantalla completa abierta, el vídeo pequeño se para (y en ordenador sigue al cerrarla).
   useEffect(() => {
-    const onChange = () => {
-      if (!document.fullscreenElement) (screen.orientation as unknown as LockableOrientation).unlock?.()
-    }
-    document.addEventListener('fullscreenchange', onChange)
-    return () => document.removeEventListener('fullscreenchange', onChange)
-  }, [])
+    const v = ref.current
+    if (!v) return
+    if (paused) v.pause()
+    else if (coarse === false && autoTried.current) void v.play().catch(() => {})
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [paused])
 
   return (
     <video
@@ -169,7 +148,9 @@ function AlbumVideo({ url }: { url: string }) {
       }}
       onCanPlay={autoPlay}
       onPlay={(e) => {
-        if (coarse) enterFullscreen(e.currentTarget)
+        if (!coarse) return
+        e.currentTarget.pause()
+        onExpand()
       }}
       onError={fallBack}
       className="block max-h-[78vh] w-auto max-w-full"
@@ -204,6 +185,7 @@ export function CategoryDetail({
   const { custom, looseItems, albums, mediaByAlbum } = gallery
   const [selectedFolderId, setSelectedFolderId] = useState<string | null>(null)
   const stripRef = useRef<HTMLDivElement>(null)
+  const [fullscreen, setFullscreen] = useState(false)
   const touchX = useRef<number | null>(null)
 
   // La descripción de una foto en el idioma de la página (la del otro idioma si falta).
@@ -372,15 +354,24 @@ export function CategoryDetail({
                   }
                 >
                   {current.type === 'video' ? (
-                    <AlbumVideo url={current.url} />
+                    <AlbumVideo url={current.url} paused={fullscreen} onExpand={() => setFullscreen(true)} />
                   ) : (
                     <img
                       src={photoUrl(current.url, 2000) || '/placeholder.svg'}
                       alt={altOf(current) || `${tl(category.title)} ${index + 1}`}
-                      className="block max-h-[78vh] w-auto max-w-full"
+                      onClick={() => setFullscreen(true)}
+                      className="block max-h-[78vh] w-auto max-w-full cursor-zoom-in"
                     />
                   )}
                   {arrows}
+                  <button
+                    type="button"
+                    onClick={() => setFullscreen(true)}
+                    aria-label={es ? 'Ver a pantalla completa' : 'View fullscreen'}
+                    className="absolute right-3 top-3 z-10 rounded-full border border-white/30 bg-black/40 p-2 text-white backdrop-blur-sm transition hover:bg-black/70"
+                  >
+                    <Maximize2 className="h-4 w-4" />
+                  </button>
                 </div>
               ) : (
                 // 360°, 3D e interactivos: necesitan una ventana de tamaño fijo para poder girar y acercar.
@@ -465,6 +456,16 @@ export function CategoryDetail({
             </>
           )}
         </div>
+
+        {fullscreen && items.length > 0 && (
+          <FullscreenGallery
+            items={items.map((item, i) => ({ ...item, alt: altOf(item) || `${tl(category.title)} ${i + 1}` }))}
+            index={Math.min(index, items.length - 1)}
+            onIndex={setIndex}
+            onClose={() => setFullscreen(false)}
+            es={es}
+          />
+        )}
 
         {/* Info */}
         <div className="order-2 lg:order-1 lg:max-w-3xl">

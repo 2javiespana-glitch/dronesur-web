@@ -1,7 +1,7 @@
 'use client'
 
 import { useCallback, useEffect, useState } from 'react'
-import { ArrowDown, ArrowUp, Check, Copy, ExternalLink, Film, Loader2, Pencil, Plus, Trash2, X } from 'lucide-react'
+import { ArrowDown, ArrowUp, Check, Copy, ExternalLink, Film, Loader2, Pencil, Plus, Trash2, X, GripVertical } from 'lucide-react'
 import { LEGAL } from '@/lib/legal'
 import { LINK_LIMITS, MAX_LINK_MEDIA, slugify, type CampaignLink, type LinkMedia, type LinkMode } from '@/lib/campaign-links'
 import { uploadToCloudinaryDetailed } from '@/lib/cloudinary'
@@ -12,6 +12,7 @@ import { optimizeImage } from '@/lib/site-content'
 import { videoPosterUrl } from '@/lib/media-url'
 import { UploadAccountSwitch, useUploadTarget } from '@/components/cloudinary-target'
 import { AccountBadge } from '@/components/account-counts'
+import { useDragSort } from '@/lib/use-drag-sort'
 import { DropZone, UploadBar } from '@/components/drop-zone'
 import { AutoSaveStatus, flushAllAutosaves, useAutoSave } from '@/lib/use-autosave'
 
@@ -94,6 +95,17 @@ export function LinksPanel({ password }: { password: string }) {
   const [uploading, setUploading] = useState<{ name: string; percent: number } | null>(null)
   const [mediaError, setMediaError] = useState('')
   const target = useUploadTarget()
+  const sort = useDragSort((from, to) =>
+    setDraft((d) => {
+      if (!d) return d
+      const a = d.media.findIndex((m) => m.url === from)
+      const b = d.media.findIndex((m) => m.url === to)
+      if (a < 0 || b < 0) return d
+      const media = [...d.media]
+      media.splice(b, 0, ...media.splice(a, 1))
+      return { ...d, media }
+    }),
+  )
 
   const load = useCallback(async () => {
     setLoadError('')
@@ -535,7 +547,11 @@ export function LinksPanel({ password }: { password: string }) {
                     {draft.media.map((m, i) => {
                       const thumb = m.type === 'video' ? videoPosterUrl(m.url, 300) : optimizeImage(m.url, 300)
                       return (
-                        <li key={m.url} className="overflow-hidden rounded-xl border border-border bg-background">
+                        <li
+                          key={m.url}
+                          data-sort-key={m.url}
+                          className={`overflow-hidden rounded-xl border border-border bg-background transition ${sort.itemClass(m.url)}`}
+                        >
                           <div className="relative aspect-[4/3] bg-muted">
                             {thumb ? (
                               // eslint-disable-next-line @next/next/no-img-element
@@ -555,6 +571,15 @@ export function LinksPanel({ password }: { password: string }) {
                           </div>
                           <div className="flex items-center justify-between gap-1 p-1.5">
                             <div className="flex gap-1">
+                              <button
+                                type="button"
+                                {...sort.handleProps(m.url)}
+                                aria-label={`Arrastrar para cambiar el orden (puesto ${i + 1})`}
+                                title="Mantén pulsado y arrastra"
+                                className="cursor-grab touch-none select-none rounded-md border border-border p-1 text-muted-foreground active:cursor-grabbing"
+                              >
+                                <GripVertical className="h-3.5 w-3.5" />
+                              </button>
                               <button
                                 type="button"
                                 onClick={() => moveMedia(i, -1)}
